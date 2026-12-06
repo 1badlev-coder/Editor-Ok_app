@@ -1,0 +1,1264 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index ba1e9a2..43a4040 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -13,8 +13,8 @@ android {
+         applicationId = "site.kentok.lists"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 25
+-        versionName = "2.7.9"
++        versionCode = 26
++        versionName = "2.8.0"
+         buildConfigField("String", "BASE_URL", "\"https://editor-ok.kent-ok.site/\"")
+     }
+ 
+diff --git a/app/src/main/assets/editor/guide.js b/app/src/main/assets/editor/guide.js
+new file mode 100644
+index 0000000..18e5a7d
+--- /dev/null
++++ b/app/src/main/assets/editor/guide.js
+@@ -0,0 +1,199 @@
++/*
++ * help/guide.js — пункт меню «Инструкция» и страница «Инструкция».
++ * Вынесено из editor-shell.html в отдельный файл; подключается ссылкой:
++ *   <script src="help/guide.js"></script>   (в самом конце editor-shell.html)
++ *
++ * Файл сам добавляет в интерфейс:
++ *   1) стили страницы (блок <style id="guideCss">);
++ *   2) пункт меню «Инструкция» (кнопка #mHelp, после пункта «Открыть документ»);
++ *   3) страницу «Инструкция» (секция #guide внутри #page).
++ * Использует глобальные функции редактора: $, el, icon, closeBoard, closeMenu, footFit.
++ * Текст инструкции хранится в data/guide.json и правится в кабинете admin (раздел «Инструкция»:
++ *   кнопка открывает страницу в окне редактора). Массив GUIDE0 ниже — запасной вариант текста,
++ *   он показывается, если data/guide.json отсутствует или недоступен.
++ * Чтобы убрать инструкцию совсем — удалите строку <script src="help/guide.js"> из editor-shell.html.
++ */
++(function(){
++'use strict';
++if(window.__guideLoaded)return;window.__guideLoaded=true;
++
++/* ---- стили ---- */
++var css=document.createElement('style');css.id='guideCss';
++css.textContent=[
++'#page>#guide{flex:1 0 auto}',
++'#top.gm .bar:nth-child(2){display:none}',
++'#top.gm .bar:first-child>*:not(#bMenu){display:none}',
++'#mHelp{outline:2px solid #ffe600;outline-offset:-2px;border-radius:8px}',/* fix60: яркая жёлтая обводка кнопки «Инструкция» */
++'#mHelp.on{color:#1d4ed8;font-weight:600;background:#eef2ff;border-color:#2563eb}',
++'#guide{max-width:720px;margin:0 auto;padding:12px 16px 28px}',
++'#guide h1{font-size:20px;margin:0 0 6px}',
++'#guide .glead{color:#475569;font-size:14px;margin:0 0 14px;line-height:1.4}',
++'.gn{display:flex;align-items:flex-start;gap:6px;padding:7px 6px;border-radius:8px;cursor:pointer;user-select:none}',
++'.gn:hover{background:#f1f5f9}',
++'.gn .gtog{flex:none;width:16px;color:#64748b;transition:transform .15s;margin-top:2px}',
++'.gn.open .gtog{transform:rotate(90deg)}',
++'.gn .gtit{font-weight:600;font-size:15px}',
++'.gd{color:#334155;font-size:14px;line-height:1.5;padding:0 8px 10px 28px}',
++'.gk{padding-left:16px;border-left:1px dashed #cbd5e1;margin-left:8px}'
++].join('\n');
++document.head.appendChild(css);
++
++/* ---- разметка: пункт меню и страница ---- */
++var page=document.getElementById('page');
++var menuOpen=document.getElementById('mOpen');
++if(!page||!menuOpen){return}
++var mHelp=document.getElementById('mHelp');
++if(!mHelp){
++  mHelp=document.createElement('button');
++  mHelp.id='mHelp';mHelp.className='mi';mHelp.type='button';
++  mHelp.insertAdjacentHTML('afterbegin',(typeof icon==='function'?icon('book'):''));
++  mHelp.appendChild(document.createTextNode('Инструкция'));
++  menuOpen.parentNode.insertBefore(mHelp,menuOpen.nextSibling);
++}
++var sec=document.getElementById('guide');
++if(!sec){
++  sec=document.createElement('section');sec.id='guide';sec.hidden=true;
++  sec.innerHTML='<h1>Инструкция</h1>'
++    +'<p class="glead">Нажмите на пункт, чтобы развернуть или свернуть. Сначала основные действия, ниже — дополнительные возможности.</p>'
++    +'<div id="gtree"></div>';
++  var brd=document.getElementById('board');
++  if(brd&&brd.parentNode===page)page.insertBefore(sec,brd.nextSibling);else page.appendChild(sec);
++}
++
++/* ---- содержимое инструкции (многоуровневое дерево функций) ---- */
++var gOpen=new Set();
++var G=function(t,d,k){return {t:t,d:d||'',k:k||[]}};
++var GUIDE0=[
++ G('С чего начать','Сначала вход, затем документ и сохранение.',[
++  G('Регистрация','На странице входа серая кнопка «Регистрация». Ник от 3 символов, почта, пароль от 3 символов. После регистрации вы сразу в редакторе. Почта нужна для восстановления пароля.'),
++  G('Вход по логину и паролю','Ник или почта и пароль, чёрная кнопка «Вход». Если ПИН выключен, в редактор каждый раз заходят так.'),
++  G('Предложение установить ПИН','После входа по паролю может появиться окно. «Установить ПИН-код» — 3–8 цифр два раза. «Игнорировать и продолжить» — сразу в редактор; в следующий раз снова логин и пароль.'),
++  G('Первый документ','Меню ☰ → «Новая страница». Название вверху. Пишите строки. Сохраните дискетой или пунктом «Сохранить» (Ctrl+S).')
++ ]),
++ G('Документы','Создание, открытие, папки и вкладки.',[
++  G('Новая страница','Меню → «Новая страница». Пустой документ с одной строкой.'),
++  G('Название страницы','Поле над списком. Попадает во вкладки и в список сохранённых документов.'),
++  G('Сохранить','Дискета в шапке или меню → «Сохранить», Ctrl+S. Красная подпись «сохранить» — есть правки, зелёная «сохранено» — всё записано.'),
++  G('Открыть документ','Меню → «Открыть документ». Группы — папки. Папки сначала свёрнуты: нажмите заголовок, чтобы развернуть. Нажмите документ — он откроется.'),
++  G('Папки','',[
++   G('Папка у названия документа','Значок папки справа от названия. Выберите папку или «Без папки».'),
++   G('Добавить папку','В окне открытия зелёная кнопка «Добавить папку». Переименовать — ✎, удалить — 🗑 (документы остаются без папки).'),
++   G('Новая папка из выбора','В окне «Папка документа» есть пункт «Новая папка».')
++  ]),
++  G('Вкладки открытых документов','Список в шапке. Переключение — выбор в списке. В меню внизу те же документы: нажмите название или крестик, чтобы закрыть вкладку.'),
++  G('Автосохранение','Меню → «Автосохранение». Выберите интервал. Изменённые открытые вкладки пишутся сами. «выкл» — только ручное сохранение.')
++ ]),
++ G('Страница «Вид»','Сетка секций: документ, цвет, примечание, напоминание и таймер.',[
++  G('Таймер секции','В окне секции — «Таймер». Задайте минуты и секунды, выберите сигнал. «Запустить» — обратный отсчёт на плитке; по окончании — мелодия и уведомление.')
++ ]),
++ G('Редактирование списка','Главная работа: строки, уровни, порядок.',[
++  G('Новая строка','Enter. Если у строки есть раскрытые подпункты, новая строка станет первым подпунктом. Иначе — следующей строкой того же уровня.'),
++  G('Перенос внутри строки','Shift+Enter — текст остаётся в той же строке, просто с новой линии.'),
++  G('Уровень вложенности','Tab — сделать подпунктом (вправо). Shift+Tab — поднять уровень (влево). На телефоне: свайп по номеру вправо или влево.'),
++  G('Свернуть ветку','Треугольник ▶ слева от строки с подпунктами. Нажмите — ветка прячется, ещё раз — открывается.'),
++  G('Порядок строк','Зажмите ⋮⋮ слева от строки и перетащите вверх или вниз. На клавиатуре: Alt+↑ / Alt+↓.'),
++  G('Удалить пустую строку','Backspace в пустой строке без фото удаляет её.'),
++  G('Нумерация','Кнопка с цифрами в панели. Обычный режим — автоматические номера 1, 1.1, 2. Включенная кнопка (оранжевая) — свободная строка без номера, слева точка.')
++ ]),
++ G('Оформление текста','Шрифт и ссылки внутри строки.',[
++  G('Жирный, курсив, подчёркивание, зачёркивание','Выделите текст в строке и нажмите кнопку на панели. Горячие клавиши: Ctrl+B, Ctrl+I, Ctrl+U.'),
++  G('Шрифт и размер','Кнопки с буквой А и размером. Действуют на всю текущую строку.'),
++  G('Цвет','Капля и квадрат цвета. Выберите цвет — он применяется к текущей строке.'),
++  G('Ссылка на документ','Выделите текст, нажмите цепочку, выберите документ. Нажатие на ссылку в тексте открывает тот документ. Повторно на ссылку и подтверждение — снимает её.')
++ ]),
++ G('Фото в строке','Картинка рядом с текстом или свободно на странице.',[
++  G('Добавить фото','Кнопка с картинкой на панели. Выберите файл, затем размещение: под текстом, над текстом или в тексте рядом со строкой.'),
++  G('Двигать и размер','Под текстом и над текстом: нажмите фото и перетаскивайте. Точки по краям меняют размер. Клавиши-стрелки — точный сдвиг (Shift — крупнее).'),
++  G('Убрать фото','Выделите фото и Delete, либо в окне фото кнопка «Убрать фото».')
++ ]),
++ G('Панель шапки','Кнопки над документом, кроме меню.',[
++  G('Отменить и вернуть','Стрелки влево и вправо, Ctrl+Z и Ctrl+Y. До 10 шагов.'),
++  G('Код страницы','Значок { }. Документ как JSON. Для обычной работы не нужен. Снова нажмите, чтобы вернуться к списку.'),
++  G('Масштаб','Лупа. Ползунок 50–250%. Кнопка 100% сбрасывает.'),
++  G('Строки: выбрать, копировать, вырезать, вставить','Кнопка с галочкой. Режим выбора: отметьте строки, копируйте или вырежьте. Вставка вставляет блок после текущей строки с тем же сдвигом уровней.')
++ ]),
++ G('Страница «Вид»','Сетка секций с документами и напоминаниями.',[
++  G('Открыть и закрыть','Меню → «Вид». Пункт подсвечивается, пока страница открыта. В шапке остаётся только меню. Ещё раз «Вид» — возврат в редактор.'),
++  G('Секция','Нажмите пустую клетку. Выберите документ, цвет, примечание, напоминание. «Сохранить» — секция с чёрной рамкой. «Очистить секцию» — сброс.'),
++  G('Карандаш у названия','Открывает этот документ в редакторе.'),
++  G('Примечание','Длинное примечание в секции обрезается. Стрелка в конце разворачивает текст.'),
++  G('Перестановка секций','Долгое нажатие на секцию, перетащите на другую. Они меняются местами.'),
++  G('Напоминание','',[
++   G('Разово','Дата и время один раз.'),
++   G('Периодически','Дни недели. Можно несколько времён за день: кнопка с временем, плюс или «Добавить упоминание».'),
++   G('Мелодия','10 готовых мелодий, прослушивание, своя мелодия из файла телефона, удаление своей.'),
++   G('Когда сработало','Окно с названием и примечанием, кнопка времени упоминания. «ОК» выключает это срабатывание. «Отложить» — повтор через 10 минут. Если ОК не нажать, повтор сам через 10 минут. «Открыть документ» — в редактор.')
++  ])
++ ]),
++ G('Аккаунт и безопасность','ПИН, выход, данные профиля.',[
++  G('Вход по ПИН-коду','Меню → «Вход по ПИН-коду: вкл/выкл» или галочка в настройке аккаунта. Включено — при открытии редактора экран с цифрами. Выключено — вход логином и паролем.'),
++  G('Сменить ПИН','Меню → «Сменить ПИН-код». Сначала текущий, затем новый два раза. 3–8 цифр.'),
++  G('Автовыход на ПИН','Только если ПИН включён. Меню → время бездействия. Документы сохранятся, откроется ввод ПИН.'),
++  G('Настройка аккаунта','Шестерёнка в подвале. Ник, почта, новый пароль (нужен текущий пароль).'),
++  G('Выход из аккаунта','Дверь в подвале. Изменения сохраняются. Откроется страница входа, не регистрация.'),
++  G('Восстановление пароля','На странице входа синяя кнопка. Данные уходят на почту аккаунта.')
++ ]),
++ G('Экспорт и приложение','Текст, Word и установка на телефон.',[
++  G('Скачать TXT','Меню → «Скачать (.txt)». Файл с названием документа и нумерацией строк.'),
++  G('Копировать текст','Меню → «Копировать текст». Тот же текст в буфер обмена, файл не создаётся.'),
++  G('Сохранить в Word','Меню → «Сохранить в Word (.docx)». Шрифты, цвет, нумерация и фото попадают в файл.'),
++  G('Скачать приложение','Значок у копирайта внизу. Список APK, которые загрузил администратор.')
++ ]),
++ G('Подвал','Полоса в самом низу страницы, после текста.',[
++  G('Ник и выход','Слева выход и ваш ник.'),
++  G('Подсказки','Кнопка «?». Краткая шпаргалка по клавишам и жестам.'),
++  G('Подвал под страницей','Подвал не накрывает список. Прокрутите до конца — он стоит после последней строки. На телефоне так же.')
++ ])
++];
++/* запасной текст (обычный, без разметки) -> html, как в data/guide.json */
++function gHtml(a){return a.map(function(n){
++  var f=function(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>')};
++  return {t:f(n.t),d:f(n.d),k:gHtml(n.k||[])}})}
++var GUIDE=gHtml(GUIDE0);
++try{var gc=JSON.parse(localStorage.getItem('guide_cache')||'null');if(gc&&gc.length)GUIDE=gc}catch(e){}
++function gLoad(){
++  /* свежий текст с сервера; при ошибке остаётся последняя копия или запасной текст */
++  return fetch('index.php?guide=get',{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){
++    if(j&&j.tree&&j.tree.length){GUIDE=j.tree;try{localStorage.setItem('guide_cache',JSON.stringify(j.tree))}catch(e){}return true}
++    return false;
++  }).catch(function(){return false});
++}
++
++function gPath(a){return a.join('.')}
++function renderGuideNode(node,path,box){
++  var id=gPath(path),has=!!(node.d||(node.k&&node.k.length)),open=gOpen.has(id);
++  var row=el('div','gn'+(open?' open':''));
++  var tt=el('span','gtit');tt.innerHTML=node.t;
++  row.append(el('span','gtog',has?'▶':''),tt);
++  row.onclick=function(){if(!has)return;gOpen.has(id)?gOpen.delete(id):gOpen.add(id);renderGuide()};
++  box.append(row);
++  if(!open)return;
++  if(node.d){var dd=el('div','gd');dd.innerHTML=node.d;box.append(dd)}
++  if(node.k&&node.k.length){var wrap=el('div','gk');node.k.forEach(function(ch,i){renderGuideNode(ch,path.concat(i),wrap)});box.append(wrap)}
++}
++function renderGuide(){
++  var box=$('gtree');box.textContent='';
++  GUIDE.forEach(function(n,i){renderGuideNode(n,[i],box)});
++  footFit();
++}
++function openGuide(){
++  closeBoard();window.guideOpen=true;
++  $('top').classList.add('gm');$('mHelp').classList.add('on');
++  document.querySelector('main').hidden=true;$('board').hidden=true;$('guide').hidden=false;$('zoomPop').hidden=true;$('dd').hidden=true;
++  renderGuide();scrollTo(0,0);
++  gLoad().then(function(ch){if(ch&&window.guideOpen)renderGuide()});
++}
++function closeGuide(){
++  if(!window.guideOpen)return;window.guideOpen=false;
++  $('top').classList.remove('gm');$('mHelp').classList.remove('on');
++  $('guide').hidden=true;document.querySelector('main').hidden=false;footFit();
++}
++/* глобальные имена, которые вызывает editor-shell.html */
++window.guideOpen=false;
++window.openGuide=openGuide;
++window.closeGuide=closeGuide;
++
++mHelp.onclick=function(){closeMenu();window.guideOpen?closeGuide():openGuide()};
++$('mView').addEventListener('click',function(){if(window.guideOpen)closeGuide()});
++new ResizeObserver(footFit).observe($('guide'));
++})();
+diff --git a/app/src/main/assets/editor/shell.html b/app/src/main/assets/editor/shell.html
+index b3e091b..679d510 100644
+--- a/app/src/main/assets/editor/shell.html
++++ b/app/src/main/assets/editor/shell.html
+@@ -126,7 +126,7 @@ button.danger{color:#b91c1c}
+ .fl input[readonly]{background:#f1f5f9;color:#64748b}
+ .ferr{color:#b91c1c;font-size:14px;min-height:1.2em;margin-top:8px}
+ #page{flex:1 0 auto;width:100%;display:flex;flex-direction:column;padding-bottom:12px}
+-#page>main,#page>#board,#page>#guide{flex:1 0 auto}
++#page>main,#page>#board{flex:1 0 auto}
+ #foot{position:relative;flex:none;margin-top:auto;z-index:2;width:100%;background:#fff;border-top:1px solid #ddd;padding:4px 10px calc(4px + env(safe-area-inset-bottom))}
+ .frow{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;overflow:hidden}
+ #fNick{font-size:14px;font-weight:600;max-width:28vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
+@@ -313,19 +313,6 @@ main{max-width:none;width:100%;margin:0;background:#fff;padding:8px 10px;border-
+ .tmplus{height:32px;width:32px;min-width:32px;padding:0;border:0;border-radius:50%;color:#fff;background:linear-gradient(#86efac,#16a34a);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 0 rgba(0,0,0,.18)}
+ .tmx{height:28px;width:28px;min-width:28px;padding:0;border-radius:50%;color:#b91c1c}
+ #rmAddT{margin-top:4px}
+-#top.gm .bar:nth-child(2){display:none}
+-#top.gm .bar:first-child>*:not(#bMenu){display:none}
+-#mHelp.on{color:#1d4ed8;font-weight:600;background:#eef2ff;border-color:#2563eb}
+-#guide{max-width:720px;margin:0 auto;padding:12px 16px 28px}
+-#guide h1{font-size:20px;margin:0 0 6px}
+-#guide .glead{color:#475569;font-size:14px;margin:0 0 14px;line-height:1.4}
+-.gn{display:flex;align-items:flex-start;gap:6px;padding:7px 6px;border-radius:8px;cursor:pointer;user-select:none}
+-.gn:hover{background:#f1f5f9}
+-.gn .gtog{flex:none;width:16px;color:#64748b;transition:transform .15s;margin-top:2px}
+-.gn.open .gtog{transform:rotate(90deg)}
+-.gn .gtit{font-weight:600;font-size:15px}
+-.gd{color:#334155;font-size:14px;line-height:1.5;padding:0 8px 10px 28px}
+-.gk{padding-left:16px;border-left:1px dashed #cbd5e1;margin-left:8px}
+ __APP_DL_CSS__
+ </style>
+ <style id="fix50css">
+@@ -355,6 +342,7 @@ __APP_DL_CSS__
+ #atvB .atcard small{opacity:.75;font:14px system-ui,sans-serif}
+ #atvB .atcard a{color:#fff;background:#2563eb;padding:10px 18px;border-radius:10px;text-decoration:none;font:600 15px system-ui,sans-serif}
+ </style>
++
+ <style id="fix57css">
+ /* fix57: окно синхронизации — маленькое, внизу слева, интерфейс не блокирует */
+ #sync{inset:auto;left:12px;bottom:calc(62px + env(safe-area-inset-bottom));right:auto;top:auto;width:auto;background:transparent;display:block;pointer-events:none;z-index:300}
+@@ -379,6 +367,28 @@ __APP_DL_CSS__
+ .hasbg .edmore{background:var(--ctlbg);color:var(--ctl);box-shadow:0 0 0 1px var(--ctl)}
+ .hasbg .atf{background:var(--ctlbg);color:var(--ctl);border-color:var(--ctl)}
+ </style>
++<style id="devCss">
++body.nocx .cxbtn{display:none}
++.gdo{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;margin-top:8px;font-size:15px;cursor:pointer}
++.gdo input{width:18px;height:18px;margin:0}
++.gdo:hover{background:#f1f5f9}
++.dvlist{display:flex;flex-direction:column;gap:10px;margin-top:8px}
++.dv{border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
++.dv.cur{border-color:#2563eb;background:#eff6ff}
++.dv .dvt{font-size:15px;grid-column:1}.dv .dvt i{font-style:normal;font-size:12px;color:#1d4ed8;margin-left:6px}
++.dv .dvs{font-size:13px;color:#475569;grid-column:1}.dv .dvs.on{color:#15803d;font-weight:600}
++.dv .dvm{font-size:13px;color:#475569;grid-column:1;word-break:break-word}
++.dv button{grid-column:2;grid-row:1 / span 3}
++#dvEmpty{color:#64748b;padding:12px 0}
++</style>
++<style id="guideEditCss">
++body.gmode #bMenu,body.gmode #tabs,body.gmode #bLink,body.gmode #bImg,body.gmode #bCode,body.gmode #bFont,body.gmode #bSize,body.gmode #bColor,body.gmode #menu,body.gmode .pshare,body.gmode .pfolder,body.gmode .popen,body.gmode #pinask,body.gmode #sync{display:none!important}
++body.gmode .ptitle{pointer-events:none;font-weight:700}
++#gEd{background:#fef9c3;border-top:1px solid #facc15;gap:8px}
++#gEd .gtag{font-size:14px;color:#713f12;margin-right:auto}
++#gEd .gbtn{font:inherit;font-size:14px;font-weight:600;padding:7px 12px;border:1px solid #94a3b8;border-radius:9px;background:#fff;color:#1f2937;cursor:pointer;white-space:nowrap}
++#gEd .gbtn.p{background:#2563eb;border-color:#2563eb;color:#fff}
++</style>
+ </head>
+ <body>
+ <div id="sync"><div class="syncbox"><div class="spin"></div><div id="syncPct">0%</div><div id="syncTxt">Синхронизация…</div><div id="syncTime" style="font-size:12px;color:#94a3b8;margin-top:6px">Время: 0 с</div><div class="sbar"><i id="syncBar"></i></div></div></div>
+@@ -408,9 +418,15 @@ __APP_DL_CSS__
+   <span class="sep"></span>
+   <button id="bRows" class="fmt dd" data-ic="check" title="Выбрать, выделить все, копировать, вырезать, вставить"><i class="car">▾</i></button>
+   <button id="bGrid" class="fmt dd" data-ic="grid" title="Сетка строк"><i class="car">▾</i></button>
++  <button id="bCalc" class="fmt" data-ic="cxr" title="Цифровые поля: стрелки в строках"></button>
+   <span class="sep"></span>
+   <button id="bImg" class="fmt" data-ic="image" title="Фото в строке: выбор файла и размещение"></button>
+  </div>
++ <div class="bar" id="gEd" hidden>
++  <b class="gtag">Инструкция — правка</b>
++  <button id="gSX" class="gbtn p" type="button">Сохранить и выйти</button>
++  <button id="gEX" class="gbtn" type="button">Выйти без сохранения</button>
++ </div>
+ </header>
+ <div id="spacer"></div>
+ <div id="zoomPop" hidden><span data-ic="zoom"></span><input type="range" id="zr" min="50" max="250" step="1" value="100" aria-label="Масштаб"><span id="zv">100%</span><button id="zReset" title="100%">100%</button></div>
+@@ -423,11 +439,6 @@ __APP_DL_CSS__
+   <textarea id="code" hidden spellcheck="false"></textarea>
+ </main>
+ <section id="board" hidden><div id="bgrid"></div></section>
+-<section id="guide" hidden>
+-  <h1>Инструкция</h1>
+-  <p class="glead">Нажмите на пункт, чтобы развернуть или свернуть. Сначала основные действия, ниже — дополнительные возможности.</p>
+-  <div id="gtree"></div>
+-</section>
+ </div>
+ <footer id="foot">
+   <div class="frow">
+@@ -482,7 +493,6 @@ Ctrl+S — сохранить
+ <div class="ov" id="menu" hidden><div class="sheet">
+   <button id="mNew" class="mi" data-ic="plus">Новая страница</button>
+   <button id="mOpen" class="mi" data-ic="folder">Открыть документ</button>
+-  <button id="mHelp" class="mi" data-ic="book">Инструкция</button>
+   <button id="mAdmin" class="mi" hidden title="Настройки сайта, пользователи, почта, приложения"><svg class="i vic" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 9.5-4-1.3-7-5-7-9.5V6z"/><path d="M9.5 12l2 2 3.5-4"/></svg>Кабинет администратора</button>
+   <button id="mView" class="mi" title="Страница «Вид»: секции с документами и напоминаниями"><svg class="i vic" viewBox="0 0 24 24"><path d="M11.5 20.5H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v4.5"/><circle cx="7.6" cy="8" r=".6"/><circle cx="7.6" cy="12" r=".6"/><circle cx="7.6" cy="16" r=".6"/><path d="M10.5 8h6.5M10.5 12h5M10.5 16h2.5"/><path d="M18 12.5c-2 0-3.3 1.6-3.3 3.5v2.2L13.5 20h9l-1.2-1.8V16c0-1.9-1.3-3.5-3.3-3.5zM16.8 20a1.2 1.2 0 0 0 2.4 0"/></svg>Вид</button>
+   <button id="mSave" class="mi saved" data-ic="save">Сохранить</button>
+@@ -491,6 +501,9 @@ Ctrl+S — сохранить
+   <button id="mTxt" class="mi" data-ic="dl">Скачать (.txt)</button>
+   <button id="mCopy" class="mi" data-ic="copy">Копировать текст</button>
+   <button id="mDoc" class="mi" data-ic="word">Сохранить в Word (.docx)</button>
++  <button id="mFSave" class="mi" data-ic="dl">Сохранить в файл (.edOk)</button>
++  <button id="mFOpen" class="mi" data-ic="folder">Открыть из файла (.edOk)</button>
++  <input type="file" id="fFile" accept=".edOk,.edok" hidden>
+   <button id="mPin" class="mi" data-ic="lock"><span id="mPinT">Вход по ПИН-коду: выкл</span></button>
+   <button id="mKey" class="mi" data-ic="key">Сменить ПИН-код</button>
+   <div class="mh">Открытые документы</div>
+@@ -525,9 +538,31 @@ Ctrl+S — сохранить
+   <label class="fl">Новый пароль<input id="acPw" type="password" placeholder="оставьте пустым, чтобы не менять" autocomplete="new-password"></label>
+   <label class="fl">Текущий пароль<input id="acOld" type="password" placeholder="нужен только для смены пароля" autocomplete="current-password"></label>
+   <label class="fl" style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="acPin" type="checkbox"> Вход в редактор по ПИН-коду</label>
++  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="acDev" type="button">Устройства</button><button id="acDel" type="button" class="danger">Удалить аккаунт</button></div>
+   <div class="ferr" id="acErr"></div>
+   <div style="display:flex;gap:8px;margin-top:8px"><button id="acOk" class="primary">Сохранить</button><button id="acCancel">Отмена</button></div>
+ </div></div>
++<div class="ov" id="devov" hidden><div class="sheet">
++  <div class="sh"><b>Устройства с авторизацией</b><button id="dvClose" data-ic="x"></button></div>
++  <div class="dvlist" id="dvList"></div>
++  <div class="ferr" id="dvErr"></div>
++</div></div>
++<div class="ov" id="delov" hidden><div class="sheet">
++  <div class="sh"><b>Удаление аккаунта</b><button id="dlClose" data-ic="x"></button></div>
++  <p style="margin:8px 0;color:#334155">Аккаунт <b id="dlNick"></b> будет удалён навсегда: документы, фото и файлы, настройки и все устройства. Восстановить их будет нельзя. Документы, которыми вы делились, пропадут и у других пользователей.</p>
++  <label class="fl">Пароль от аккаунта<input id="dlPw" type="password" autocomplete="current-password" placeholder="введите пароль для подтверждения"></label>
++  <div class="ferr" id="dlErr"></div>
++  <div style="display:flex;gap:8px;margin-top:8px"><button id="dlOk" class="danger">Удалить аккаунт навсегда</button><button id="dlCancel">Отмена</button></div>
++</div></div>
++<div class="ov" id="gridov" hidden><div class="sheet">
++  <div class="sh"><b>Новый документ: линии</b><button id="gdClose" data-ic="x"></button></div>
++  <p style="margin:8px 0;color:#334155">Какие линии включить в документе сразу? Позже их можно изменить кнопкой сетки на панели.</p>
++  <label class="gdo"><input type="radio" name="gdm" value="all" checked> Все линии</label>
++  <label class="gdo"><input type="radio" name="gdm" value="h"> Только горизонтальные</label>
++  <label class="gdo"><input type="radio" name="gdm" value="v"> Только вертикальные</label>
++  <label class="gdo"><input type="radio" name="gdm" value="none"> Без линий</label>
++  <div style="display:flex;gap:8px;margin-top:14px"><button id="gdOk" class="primary">Создать документ</button><button id="gdCancel">Отмена</button></div>
++</div></div>
+ <div class="ov" id="pinask" hidden><div class="sheet">
+   <div class="sh"><b>ПИН-код</b></div>
+   <p style="margin:8px 0 16px;color:#334155">Установить ПИН-код для быстрого входа в редактор?</p>
+@@ -621,6 +656,7 @@ Ctrl+S — сохранить
+ 
+ <script>
+ const VIEW=__VIEW_JSON__;
++const GUIDE_MODE=__GUIDE_MODE__,GUIDE_DOC=__GUIDE_JSON__;/*fix60*/
+ const LANG=__LANG_JSON__;
+ const ME=__ME_JSON__;
+ try{localStorage.setItem('lists_lang',LANG);document.cookie='lists_lang='+encodeURIComponent(LANG)+';path=/;max-age=34560000'}catch(e){}
+@@ -733,9 +769,11 @@ function paneOf(id){return document.querySelector('#split .pane[data-id="'+id+'"
+ function canEditDoc(st){return !!(st&&st.canEdit!==false&&!st.openedBy&&!st.syncing)}/*fix57: пока документ обновляется из офлайн-копии, редактирование выключено*/
+ function isOwnerDoc(st){return !!(st&&st.isOwner)}
+ function persistPanes(){
++  if(GUIDE_MODE)return;
+   try{LS('lists_panes',JSON.stringify(PANES));LS('lists_pcollapse',JSON.stringify(PCOLLAPSE))}catch(e){}
+ }
+ function loadPanesState(){
++  if(GUIDE_MODE)return;
+   try{const a=JSON.parse(LS('lists_panes')||'[]');if(Array.isArray(a))PANES=a.filter(Boolean)}catch(e){PANES=[]}
+   try{const o=JSON.parse(LS('lists_pcollapse')||'{}');PCOLLAPSE=(o&&typeof o==='object')?o:{}}catch(e){PCOLLAPSE={}}
+ }
+@@ -769,6 +807,7 @@ function setDirty(v){
+ // аккаунт отключён или сессия аккаунта закончилась — переход на страницу входа
+ function toLogin(){leaving=true;location.replace('index.php')}
+ async function api(a,body,q){
++  if(GUIDE_MODE)return guideApi(a,body,q);/*fix60*/
+   try{const r=await fetch('?api='+a+(q||''),body?{method:'POST',body:JSON.stringify(body)}:{});
+     if(r.status===401){
+       let j={};try{j=await r.json()}catch(x){}
+@@ -956,19 +995,29 @@ function sync(){
+   $('bSize').title='Размер шрифта строки: '+(it.s?it.s+' px':'авто');
+   $('bColor').title='Цвет текста'+(it.col?': '+it.col:'');
+   $('bImg').classList.toggle('on',!!it.img);
+-  $('bGrid').classList.toggle('on',!!gridMode);
++  $('bGrid').classList.toggle('on',!!gridOf(S.id));
+   updAct();fmtState();
+ }
++function gridOf(id){
++  let o=null;if(id){o=OPEN[id]||null;if(!o&&S&&S.id===id)o={S:S}}
++  const g=o&&o.S?o.S.grid:'';
++  return g==='none'?'':(g||gridMode);    /* fix63: у документа своя сетка; если не задана — общая настройка */
++}
+ function applyGridClass(box){
+   const nodes=box?[box]:[...document.querySelectorAll('#split .plist')];
+   nodes.forEach(b=>{
+     if(!b)return;
++    const pn=b.closest?b.closest('.pane'):null,m=gridOf(pn?pn.dataset.id:S.id);
+     b.classList.remove('g-h','g-v','g-all');
+-    if(gridMode==='h')b.classList.add('g-h');
+-    else if(gridMode==='v')b.classList.add('g-v');
+-    else if(gridMode==='all')b.classList.add('g-all');
++    if(m==='h')b.classList.add('g-h');
++    else if(m==='v')b.classList.add('g-v');
++    else if(m==='all')b.classList.add('g-all');
+   });
+-  $('bGrid').classList.toggle('on',!!gridMode);
++  $('bGrid').classList.toggle('on',!!gridOf(S.id));
++}
++function setDocGrid(m){
++  if(S.id){S.grid=m||'none';if(canEditDoc(S))setDirty(true)}
++  setGridMode(m);
+ }
+ function setGridMode(m){
+   gridMode=m||'';
+@@ -987,7 +1036,7 @@ function imgBox(it,i){
+   const free=it.ip!=='inline';
+   const w=el('div','im p-'+it.ip+(free?' free':'')+(act===i?' act':''));
+   w.dataset.r=i;w.dataset.lbl=PL[it.ip];w.tabIndex=0;
+-  const im=el('img');im.src='uploads/'+it.img;im.alt='';im.draggable=false;
++  const im=el('img');im.src='index.php?api=up&n='+encodeURIComponent(it.img);im.alt='';im.draggable=false;
+   if(it.iw)w.style.width=it.iw+'px';
+   if(free){w.style.left=(it.ix||0)+'px';w.style.top=(it.iy||0)+'px'}
+   const place=()=>{w.style.left=(it.ix||0)+'px';w.style.top=(it.iy||0)+'px'};
+@@ -1720,7 +1769,7 @@ function stash(){
+   const t=titleEl();if(t)S.title=t.value;
+   OPEN[S.id]={S,H,R,dirty,cur};
+ }
+-function persistOpen(){LS('lists_open',JSON.stringify(ORDER));LS('lists_act',S.id||'');persistPanes()}
++function persistOpen(){if(GUIDE_MODE)return;LS('lists_open',JSON.stringify(ORDER));LS('lists_act',S.id||'');persistPanes()}
+ function updTab(){
+   const o=$('tabs').querySelector('option[value="'+S.id+'"]');if(o)o.textContent=(dirty?'● ':'')+(S.title||'Без названия');
+   const pt=titleEl();if(pt&&document.activeElement!==pt)pt.value=S.title||'';
+@@ -1834,7 +1883,7 @@ function togglePaneCollapse(id){
+   layoutPanes();render();
+ }
+ function show(){
+-  closeBoard();closeGuide();
++  closeBoard();window.closeGuide&&closeGuide();
+   if(S.id&&!PANES.includes(S.id))PANES=[S.id];
+   SEL.clear();act=-1;lastKey='';docUi();setDirty(dirty);render(0);fillTabs();folderBtn();
+ }
+@@ -1850,7 +1899,7 @@ const docState=d=>({
+   id:d.id,title:d.title||'',cat:d.cat||'',rev:d.rev||0,updated:d.updated||0,
+   canEdit:d.canEdit!==false,isOwner:!!d.isOwner,ownerNick:d.ownerNick||'',
+   openedBy:d.openedBy||null,access:d.access||(d.isOwner?'owner':'view'),
+-  share:Array.isArray(d.share)?d.share:[],
++  share:Array.isArray(d.share)?d.share:[],grid:d.grid||'',
+   items:(d.items&&d.items.length?d.items:[{}]).map(o=>mk(o.h?o:Object.assign({},o,{t:esc(o.t||'')})))
+ });
+ function applyPaneAcl(p,st){
+@@ -1885,7 +1934,7 @@ const conflictNotes=[];
+ function saveDoc(st){
+   const run=saveQ.then(async()=>{
+     if(!canEditDoc(st))return 'readonly';
+-    const r=await api('save',st);
++    const r=await api(GUIDE_MODE?'guide_save':'save',st);
+     if(r&&r.ok){st.rev=r.rev;if(r.updated)st.updated=r.updated;else st.updated=Math.floor(Date.now()/1000);docLockTouch(st.id);try{const sn=JSON.parse(JSON.stringify(st));delete sn.syncing;delete sn.openedBy;offPutDoc(sn)}catch(e){}return 'ok'}
+     if(r&&r.error==='conflict')return 'conflict';
+     if(r&&r.error==='opened'){st.openedBy=r.openedBy||st.openedBy;st.canEdit=false;return 'opened'}
+@@ -1944,7 +1993,29 @@ async function openById(id){
+   const d=await api('load',null,'&id='+encodeURIComponent(id)+'&open=1');/*fix55*/
+   d.error?alert('Документ не найден (возможно, удалён)'):loadPage(d);
+ }
+-async function newPage(){if(!needEditor())return;const d=await api('create',{});if(d.error)return alert('Не удалось создать страницу');loadPage(d)}
++/* fix63: при создании документа — окно выбора линий (по умолчанию все) */
++function gridAsk(){
++  return new Promise(res=>{
++    const ov=$('gridov');
++    ov.querySelector('input[value=all]').checked=true;
++    ov.hidden=false;
++    const done=v=>{ov.hidden=true;$('gdOk').onclick=$('gdCancel').onclick=$('gdClose').onclick=ov.onclick=ov.onkeydown=null;res(v)};
++    $('gdOk').onclick=()=>{const c=ov.querySelector('input[name=gdm]:checked');done(c?(c.value==='none'?'':c.value):'all')};
++    $('gdCancel').onclick=$('gdClose').onclick=()=>done(null);
++    ov.onclick=e=>{if(e.target===ov)done(null)};
++    ov.onkeydown=e=>{if(e.key==='Escape')done(null);else if(e.key==='Enter'&&e.target.tagName!=='BUTTON')$('gdOk').click()};
++    setTimeout(()=>$('gdOk').focus(),30);
++  });
++}
++async function newPage(){
++  if(!needEditor())return;
++  const g=await gridAsk();if(g===null)return;
++  const d=await api('create',{grid:g||'none'});
++  if(d.error)return alert('Не удалось создать страницу');
++  const need=!d.grid;d.grid=g||'none';
++  loadPage(d);
++  if(need&&S.id===d.id)setDirty(true);
++}
+ function dropTab(id){
+   if(id){docLockRelease(id);HELD.delete(id)}/*fix57*/
+   ORDER=ORDER.filter(x=>x!==id);delete OPEN[id];
+@@ -1969,7 +2040,7 @@ function showEmpty(){
+ function updTools(){
+   const off=codeMode||!S.id||!canEditDoc(S);
+   document.querySelectorAll('.fmt').forEach(e=>e.disabled=off);
+-  $('bCode').disabled=!S.id||!canEditDoc(S);$('mSave').disabled=!S.id||!canEditDoc(S);$('mTxt').disabled=!S.id;$('mCopy').disabled=!S.id;
++  $('bCode').disabled=!S.id||!canEditDoc(S);$('mSave').disabled=!S.id||!canEditDoc(S);$('mTxt').disabled=!S.id;$('mFSave').disabled=!S.id;$('mCopy').disabled=!S.id;
+   $('bSave').disabled=!S.id||!canEditDoc(S);
+   updHist();
+ }
+@@ -2278,12 +2349,21 @@ $('tabs').onchange=e=>{if(!needEditor()){e.target.value=S.id;return}activate(e.t
+     e.preventDefault();e.stopPropagation();
+   },true);
+ })();
++/* v2.8.0 (приложение): файлы сохраняются через системное окно «Сохранить как» */
++function saveBlobFile(blob,fn){
++  if(window.EditorBridge&&EditorBridge.saveFile){
++    return new Promise(function(ok){var r=new FileReader();
++      r.onload=function(){var b=String(r.result).split(',')[1]||'',res='0';
++        try{res=EditorBridge.saveFile(fn,(blob.type||'application/octet-stream').split(';')[0],b)}catch(e){}ok(res==='1')};
++      r.onerror=function(){ok(false)};r.readAsDataURL(blob)});
++  }
++  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.append(a);a.click();a.remove();
++  setTimeout(function(){URL.revokeObjectURL(a.href)},4000);return Promise.resolve(true);
++}
+ $('mTxt').onclick=()=>{
+   if(!needEditor())return;
+-  const a=document.createElement('a');
+   const ttl=(titleEl()&&titleEl().value)||S.title||'Список';
+-  a.href=URL.createObjectURL(new Blob(['\ufeff'+ttl+'\n\n'+toTxt()],{type:'text/plain;charset=utf-8'}));
+-  a.download=ttl.replace(/[\\/:*?"<>|]+/g,'_')+'.txt';a.click();URL.revokeObjectURL(a.href);
++  saveBlobFile(new Blob(['\ufeff'+ttl+'\n\n'+toTxt()],{type:'text/plain;charset=utf-8'}),ttl.replace(/[\\/:*?"<>|]+/g,'_')+'.txt');
+ };
+ $('mCopy').onclick=async()=>{
+   if(!needEditor())return;
+@@ -2400,12 +2480,12 @@ $('bRows').onclick=()=>ddOpen($('bRows'),[
+   {ic:'cut',t:'Вырезать',fn:cutRows},
+   {ic:'paste',t:'Вставить',fn:pasteRows}
+ ]);
+-$('bGrid').onclick=()=>ddOpen($('bGrid'),[
+-  {ic:'grid',t:'Выкл',on:!gridMode,fn:()=>setGridMode('')},
+-  {t:'Только горизонтальные',on:gridMode==='h',fn:()=>setGridMode('h')},
+-  {t:'Только вертикальные',on:gridMode==='v',fn:()=>setGridMode('v')},
+-  {t:'Все линии',on:gridMode==='all',fn:()=>setGridMode('all')}
+-]);
++$('bGrid').onclick=()=>{const gm=gridOf(S.id);ddOpen($('bGrid'),[
++  {ic:'grid',t:'Выкл',on:!gm,fn:()=>setDocGrid('')},
++  {t:'Только горизонтальные',on:gm==='h',fn:()=>setDocGrid('h')},
++  {t:'Только вертикальные',on:gm==='v',fn:()=>setDocGrid('v')},
++  {t:'Все линии',on:gm==='all',fn:()=>setDocGrid('all')}
++])};
+ 
+ // ---- цвет текста / строки ----
+ function applyTextColor(hex, fromRow){
+@@ -2547,7 +2627,7 @@ function imgDlg(){
+   const it=S.items[cur];if(!it)return;
+   imgRow=cur;imgNew='';imgBusy=false;
+   const p=$('iPrev');
+-  if(it.img){p.src='uploads/'+it.img;p.hidden=false}else{p.removeAttribute('src');p.hidden=true}
++  if(it.img){p.src='index.php?api=up&n='+encodeURIComponent(it.img);p.hidden=false}else{p.removeAttribute('src');p.hidden=true}
+   $('iName').textContent=it.img?'':'Файл не выбран';
+   $('iPick').lastChild.textContent=it.img?'Заменить фото':'Выбрать файл';
+   document.querySelectorAll('input[name="ipl"]').forEach(r=>r.checked=r.value===(it.img?it.ip:'below'));
+@@ -2811,7 +2891,7 @@ function autoLabel(){
+   $('mAuto').classList.toggle('on',!!autoSec);
+ }
+ async function autoTick(){
+-  if(codeMode||leaving||savingAll||!S.id)return;
++  if(GUIDE_MODE||codeMode||leaving||savingAll||!S.id)return;
+   if(!(dirty||Object.values(OPEN).some(o=>o.dirty)))return;
+   if(await saveAllDirty(false))flash('Автосохранено');
+ }
+@@ -2907,10 +2987,9 @@ $('mDoc').onclick=async()=>{
+     const r=await fetch('?api=docx',{method:'POST',body:JSON.stringify({title:S.title||'Без названия',items:S.items,nums:numbers()})});
+     if(r.status===401){let j={};try{j=await r.json()}catch(x){}if(j.error==='account')return toLogin();return alert('Сессия закончилась. Обновите страницу и введите ПИН-код.')}
+     if(!r.ok){let j={};try{j=await r.json()}catch(x){}return alert('Не удалось создать файл Word: '+(j.error||r.status))}
+-    const b=await r.blob(),a=document.createElement('a');
+-    a.href=URL.createObjectURL(b);a.download=((S.title||'document').replace(/[\\/:*?"<>|]+/g,'_').trim()||'document')+'.docx';
+-    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+-    flash('Файл Word сохранён');
++    const b=await r.blob();
++    await saveBlobFile(b,((S.title||'document').replace(/[\\/:*?"<>|]+/g,'_').trim()||'document')+'.docx');
++    if(!window.EditorBridge)flash('Файл Word сохранён');
+   }catch(e){alert('Нет связи с сервером')}
+ };
+ 
+@@ -3024,9 +3103,145 @@ $('acOk').onclick=async()=>{
+   $('accov').hidden=true;flash('Аккаунт сохранён');
+ };
+ 
++/* fix62: документ в файл .edOk и обратно */
++const EDOK_BAD=/[\\/:*?"<>|\r\n\t]+/g;
++function edokName(){
++  const p=n=>String(n).padStart(2,'0'),d=new Date();
++  const ttl=((titleEl()&&titleEl().value)||S.title||'Документ').replace(EDOK_BAD,'_').trim().slice(0,80)||'Документ';
++  const nick=String(ME.nick||'').replace(EDOK_BAD,'_');
++  return nick+'_'+ttl+'_'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+'-'+p(d.getMinutes())+'-'+p(d.getSeconds())+'.edOk';
++}
++const edokB64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(blob)});
++async function edokBuild(){
++  const t=titleEl(),title=(t&&t.value)||S.title||'Без названия';
++  const cat=CATS.find(c=>c.id===S.cat);
++  const names=new Set();
++  S.items.forEach(it=>{if(it.img)names.add(it.img);if(it.at&&it.at.n)names.add(it.at.n)});
++  const files={};let miss=0;
++  for(const n of names){
++    try{const r=await fetch('index.php?api=up&n='+encodeURIComponent(n));if(!r.ok)throw 0;const bl=await r.blob();files[n]={type:bl.type||'',b64:await edokB64(bl)}}
++    catch(e){miss++}
++  }
++  /* права доступа (кому открыт документ) в файл не попадают */
++  const doc={title:title,catName:cat?cat.name:'',grid:S.grid||'',updated:S.updated||0,items:JSON.parse(JSON.stringify(S.items))};
++  const body=JSON.stringify({format:'edOk',version:1,app:'Editor-Ok',nick:ME.nick,saved:new Date().toISOString(),doc:doc,files:files});
++  return {blob:new Blob([body],{type:'application/octet-stream'}),miss};
++}
++$('mFSave').onclick=async()=>{
++  if(!needEditor()||!S.id)return;
++  const fn=edokName();let h=null;
++  if(window.showSaveFilePicker){   /* окно сохранения открывается сразу */
++    try{h=await showSaveFilePicker({suggestedName:fn,types:[{description:'Документ Editor-Ok (.edOk)',accept:{'application/octet-stream':['.edOk']}}]})}
++    catch(e){if(e&&e.name==='AbortError')return;h=null}
++  }
++  flash('Подготовка файла…');
++  let r;try{r=await edokBuild()}catch(e){return alert('Не удалось подготовить файл')}
++  if(h){
++    try{const w=await h.createWritable();await w.write(r.blob);await w.close()}catch(e){return alert('Не удалось записать файл')}
++  }else{
++    await saveBlobFile(r.blob,fn);
++  }
++  if(!window.EditorBridge||h)flash('Файл сохранён');
++  if(r.miss)alert('Не удалось включить в файл вложения: '+r.miss+' шт.');
++};
++async function edokImport(file){
++  if(!/\.edok$/i.test(file.name))return alert('Выберите файл с расширением .edOk');
++  let j;try{j=JSON.parse(await file.text())}catch(e){return alert('Файл повреждён: не удалось прочитать данные')}
++  if(!j||j.format!=='edOk'||!j.doc||!Array.isArray(j.doc.items))return alert('Это не файл документа Editor-Ok (.edOk)');
++  flash('Загрузка файла на сервер…');
++  const r=await api('docimport',{doc:j.doc,files:j.files||{}});
++  if(!r||r.error)return alert(r&&r.error==='net'?'Нет связи с сервером':((r&&r.error)||'Не удалось загрузить файл на сервер (возможно, он слишком большой)'));
++  flash('Документ загружен на сервер');
++  await openById(r.id);
++  if(r.skipped)alert('Не удалось перенести вложения: '+r.skipped+' шт.');
++}
++$('mFOpen').onclick=async()=>{
++  if(!needEditor())return;
++  if(window.showOpenFilePicker){   /* в окне выбора видны только файлы .edOk */
++    try{const hs=await showOpenFilePicker({multiple:false,excludeAcceptAllOption:true,types:[{description:'Документ Editor-Ok (.edOk)',accept:{'application/octet-stream':['.edOk']}}]});return edokImport(await hs[0].getFile())}
++    catch(e){if(e&&e.name==='AbortError')return}
++  }
++  const i=$('fFile');i.value='';i.click();
++};
++$('fFile').onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)edokImport(f)};
++/* fix64: кнопка «Цифровые поля» — показывает/скрывает стрелки сворачивания у строк (данные не меняются) */
++let calcArrows=LS('lists_calcarrows')!=='0';
++function applyCalcArrows(){
++  document.body.classList.toggle('nocx',!calcArrows);
++  const b=$('bCalc');b.classList.toggle('on',calcArrows);
++  b.title=calcArrows?'Цифровые поля: стрелки в строках включены (нажмите, чтобы скрыть)':'Цифровые поля: стрелки в строках выключены (нажмите, чтобы показать)';
++}
++$('bCalc').onclick=()=>{
++  calcArrows=!calcArrows;LS('lists_calcarrows',calcArrows?'1':'0');
++  applyCalcArrows();flash(calcArrows?'Стрелки цифровых полей включены':'Стрелки цифровых полей выключены');
++};
++applyCalcArrows();
++// fix61: устройства с авторизацией и удаление аккаунта
++function fmtDT(ts){const d=new Date(ts*1000),p=n=>String(n).padStart(2,'0');return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())}
++let dvTry=0;
++async function dvLoad(){
++  const box=$('dvList');
++  const r=await api('devs');
++  if(!r||r.error||!r.list){$('dvErr').textContent=(r&&r.error==='net')?'Нет связи с сервером':'Не удалось загрузить список устройств';return}
++  $('dvErr').textContent='';box.textContent='';
++  if(!r.list.length&&!r.legacy){const e=document.createElement('div');e.id='dvEmpty';e.textContent='Устройств нет';box.append(e)}
++  if(r.legacy>0){
++    const row=document.createElement('div');row.className='dv';
++    const t=document.createElement('div');t.className='dvt';const b=document.createElement('b');b.textContent='Прежние входы без данных об устройстве: '+r.legacy;t.append(b);
++    const s=document.createElement('div');s.className='dvs';s.textContent='Выполнены до этого обновления. Рабочие устройства появятся в списке выше после следующего захода.';
++    const x=document.createElement('button');x.type='button';x.className='danger';x.textContent='Удалить';
++    x.onclick=async()=>{
++      if(!confirm('Удалить '+r.legacy+' прежних входов? Устройства, которые сейчас не открывали сайт, придётся авторизовать заново.'))return;
++      x.disabled=true;const q=await api('devdel',{id:'legacy'});
++      if(q&&q.error){x.disabled=false;$('dvErr').textContent=q.error==='net'?'Нет связи с сервером':q.error;return}
++      flash('Прежние входы удалены');dvLoad();
++    };
++    row.append(t,s,x);box.append(row);
++  }
++  r.list.forEach(d=>{
++    const row=document.createElement('div');row.className='dv'+(d.cur?' cur':'');
++    const t=document.createElement('div');t.className='dvt';const b=document.createElement('b');b.textContent=d.name;t.append(b);
++    if(d.cur){const i=document.createElement('i');i.textContent='это устройство';t.append(i)}
++    const s=document.createElement('div');s.className='dvs'+(d.online?' on':'');
++    s.textContent=d.online?'● В сети':'Был(а) в сети: '+(d.seen?fmtDT(d.seen):'давно');
++    const m=document.createElement('div');m.className='dvm';
++    m.textContent='IP: '+(d.ip||'не определён')+' · Регион: '+(d.region||(d.ip?'определяется…':'не определён'));
++    row.append(t,s,m);
++    if(!d.cur){
++      const x=document.createElement('button');x.type='button';x.className='danger';x.textContent='Удалить';
++      x.onclick=async()=>{
++        if(!confirm('Удалить устройство «'+d.name+'»? На нём нужно будет войти заново.'))return;
++        x.disabled=true;const q=await api('devdel',{id:d.id});
++        if(q&&q.error){x.disabled=false;$('dvErr').textContent=q.error==='net'?'Нет связи с сервером':q.error;return}
++        flash('Устройство удалено');dvLoad();
++      };
++      row.append(x);
++    }
++    box.append(row);
++  });
++  if(r.list.some(d=>d.ip&&!d.region)&&dvTry++<3&&!$('devov').hidden)setTimeout(dvLoad,2500);
++}
++$('acDev').onclick=()=>{dvTry=0;$('dvList').textContent='';$('dvErr').textContent='';$('devov').hidden=false;dvLoad()};
++$('dvClose').onclick=()=>{$('devov').hidden=true};
++$('devov').onclick=e=>{if(e.target===$('devov'))$('devov').hidden=true};
++$('acDel').onclick=()=>{$('dlNick').textContent=ME.nick;$('dlPw').value='';$('dlErr').textContent='';$('delov').hidden=false;setTimeout(()=>$('dlPw').focus(),50)};
++$('dlCancel').onclick=$('dlClose').onclick=()=>{$('delov').hidden=true};
++$('delov').onclick=e=>{if(e.target===$('delov'))$('delov').hidden=true};
++$('dlOk').onclick=async()=>{
++  const pw=$('dlPw').value;
++  if(!pw)return $('dlErr').textContent='Введите пароль от аккаунта';
++  if(!confirm('Удалить аккаунт «'+ME.nick+'» навсегда? Это действие нельзя отменить.'))return;
++  $('dlOk').disabled=true;
++  const r=await api('accdel',{pw});
++  $('dlOk').disabled=false;
++  if(r&&r.error)return $('dlErr').textContent=r.error==='net'?'Нет связи с сервером':r.error;
++  leaving=true;                      // не сохранять документы и не слать сигналы после удаления
++  try{EditorBridge.onLogout()}catch(e){}
++  location.replace('index.php');
++};
+ // закрытие окна: сохранить изменения и сообщить серверу, что окно закрыто
+ addEventListener('pagehide',()=>{
+-  if(leaving)return;
++  if(leaving||GUIDE_MODE)return;
+   try{stash()}catch(e){}
+   Object.keys(OPEN).forEach(id=>{
+     const o=OPEN[id];
+@@ -3037,7 +3252,7 @@ addEventListener('pagehide',()=>{
+ });
+ // heartbeat блокировок открытых документов
+ setInterval(()=>{
+-  if(leaving)return;
++  if(leaving||GUIDE_MODE)return;
+   const ids=new Set([...HELD].filter(id=>OPEN[id]||id===S.id));/*fix57: проверяем замки только у документов, открытых в редакторе*/
+   ids.forEach(id=>{
+     const o=liveOf(id);if(!o||!o.S)return;
+@@ -3243,7 +3458,7 @@ function tileDrag(e,i,tile){
+ }
+ $('board').addEventListener('touchmove',e=>{if(bDrag)e.preventDefault()},{passive:false});
+ async function openBoard(){
+-  closeGuide();
++  window.closeGuide&&closeGuide();
+   boardOpen=true;$('top').classList.add('bm');$('mView').classList.add('on');
+   document.querySelector('main').hidden=true;$('board').hidden=false;$('zoomPop').hidden=true;$('dd').hidden=true;
+   if(!bLoaded)await loadBoard();else{const l=await api('list');if(Array.isArray(l)){BT={};l.forEach(p=>{BT[p.id]=p.title||'Без названия'})}}
+@@ -3462,128 +3677,13 @@ function remTick(){
+ }
+ setInterval(remTick,1000);
+ 
+-// ---- инструкция: многоуровневое дерево функций ----
+-let guideOpen=false,gOpen=new Set();
+-const G=(t,d,k)=>({t:t,d:d||'',k:k||[]});
+-const GUIDE=[
+- G('С чего начать','Сначала вход, затем документ и сохранение.',[
+-  G('Регистрация','На странице входа серая кнопка «Регистрация». Ник от 3 символов, почта, пароль от 3 символов. После регистрации вы сразу в редакторе. Почта нужна для восстановления пароля.'),
+-  G('Вход по логину и паролю','Ник или почта и пароль, чёрная кнопка «Вход». Если ПИН выключен, в редактор каждый раз заходят так.'),
+-  G('Предложение установить ПИН','После входа по паролю может появиться окно. «Установить ПИН-код» — 3–8 цифр два раза. «Игнорировать и продолжить» — сразу в редактор; в следующий раз снова логин и пароль.'),
+-  G('Первый документ','Меню ☰ → «Новая страница». Название вверху. Пишите строки. Сохраните дискетой или пунктом «Сохранить» (Ctrl+S).')
+- ]),
+- G('Документы','Создание, открытие, папки и вкладки.',[
+-  G('Новая страница','Меню → «Новая страница». Пустой документ с одной строкой.'),
+-  G('Название страницы','Поле над списком. Попадает во вкладки и в список сохранённых документов.'),
+-  G('Сохранить','Дискета в шапке или меню → «Сохранить», Ctrl+S. Красная подпись «сохранить» — есть правки, зелёная «сохранено» — всё записано.'),
+-  G('Открыть документ','Меню → «Открыть документ». Группы — папки. Папки сначала свёрнуты: нажмите заголовок, чтобы развернуть. Нажмите документ — он откроется.'),
+-  G('Папки','',[
+-   G('Папка у названия документа','Значок папки справа от названия. Выберите папку или «Без папки».'),
+-   G('Добавить папку','В окне открытия зелёная кнопка «Добавить папку». Переименовать — ✎, удалить — 🗑 (документы остаются без папки).'),
+-   G('Новая папка из выбора','В окне «Папка документа» есть пункт «Новая папка».')
+-  ]),
+-  G('Вкладки открытых документов','Список в шапке. Переключение — выбор в списке. В меню внизу те же документы: нажмите название или крестик, чтобы закрыть вкладку.'),
+-  G('Автосохранение','Меню → «Автосохранение». Выберите интервал. Изменённые открытые вкладки пишутся сами. «выкл» — только ручное сохранение.')
+- ]),
+- G('Страница «Вид»','Сетка секций: документ, цвет, примечание, напоминание и таймер.',[
+-  G('Таймер секции','В окне секции — «Таймер». Задайте минуты и секунды, выберите сигнал. «Запустить» — обратный отсчёт на плитке; по окончании — мелодия и уведомление.')
+- ]),
+- G('Редактирование списка','Главная работа: строки, уровни, порядок.',[
+-  G('Новая строка','Enter. Если у строки есть раскрытые подпункты, новая строка станет первым подпунктом. Иначе — следующей строкой того же уровня.'),
+-  G('Перенос внутри строки','Shift+Enter — текст остаётся в той же строке, просто с новой линии.'),
+-  G('Уровень вложенности','Tab — сделать подпунктом (вправо). Shift+Tab — поднять уровень (влево). На телефоне: свайп по номеру вправо или влево.'),
+-  G('Свернуть ветку','Треугольник ▶ слева от строки с подпунктами. Нажмите — ветка прячется, ещё раз — открывается.'),
+-  G('Порядок строк','Зажмите ⋮⋮ слева от строки и перетащите вверх или вниз. На клавиатуре: Alt+↑ / Alt+↓.'),
+-  G('Удалить пустую строку','Backspace в пустой строке без фото удаляет её.'),
+-  G('Нумерация','Кнопка с цифрами в панели. Обычный режим — автоматические номера 1, 1.1, 2. Включенная кнопка (оранжевая) — свободная строка без номера, слева точка.')
+- ]),
+- G('Оформление текста','Шрифт и ссылки внутри строки.',[
+-  G('Жирный, курсив, подчёркивание, зачёркивание','Выделите текст в строке и нажмите кнопку на панели. Горячие клавиши: Ctrl+B, Ctrl+I, Ctrl+U.'),
+-  G('Шрифт и размер','Кнопки с буквой А и размером. Действуют на всю текущую строку.'),
+-  G('Цвет','Капля и квадрат цвета. Выберите цвет — он применяется к текущей строке.'),
+-  G('Ссылка на документ','Выделите текст, нажмите цепочку, выберите документ. Нажатие на ссылку в тексте открывает тот документ. Повторно на ссылку и подтверждение — снимает её.')
+- ]),
+- G('Фото в строке','Картинка рядом с текстом или свободно на странице.',[
+-  G('Добавить фото','Кнопка с картинкой на панели. Выберите файл, затем размещение: под текстом, над текстом или в тексте рядом со строкой.'),
+-  G('Двигать и размер','Под текстом и над текстом: нажмите фото и перетаскивайте. Точки по краям меняют размер. Клавиши-стрелки — точный сдвиг (Shift — крупнее).'),
+-  G('Убрать фото','Выделите фото и Delete, либо в окне фото кнопка «Убрать фото».')
+- ]),
+- G('Панель шапки','Кнопки над документом, кроме меню.',[
+-  G('Отменить и вернуть','Стрелки влево и вправо, Ctrl+Z и Ctrl+Y. До 10 шагов.'),
+-  G('Код страницы','Значок { }. Документ как JSON. Для обычной работы не нужен. Снова нажмите, чтобы вернуться к списку.'),
+-  G('Масштаб','Лупа. Ползунок 50–250%. Кнопка 100% сбрасывает.'),
+-  G('Строки: выбрать, копировать, вырезать, вставить','Кнопка с галочкой. Режим выбора: отметьте строки, копируйте или вырежьте. Вставка вставляет блок после текущей строки с тем же сдвигом уровней.')
+- ]),
+- G('Страница «Вид»','Сетка секций с документами и напоминаниями.',[
+-  G('Открыть и закрыть','Меню → «Вид». Пункт подсвечивается, пока страница открыта. В шапке остаётся только меню. Ещё раз «Вид» — возврат в редактор.'),
+-  G('Секция','Нажмите пустую клетку. Выберите документ, цвет, примечание, напоминание. «Сохранить» — секция с чёрной рамкой. «Очистить секцию» — сброс.'),
+-  G('Карандаш у названия','Открывает этот документ в редакторе.'),
+-  G('Примечание','Длинное примечание в секции обрезается. Стрелка в конце разворачивает текст.'),
+-  G('Перестановка секций','Долгое нажатие на секцию, перетащите на другую. Они меняются местами.'),
+-  G('Напоминание','',[
+-   G('Разово','Дата и время один раз.'),
+-   G('Периодически','Дни недели. Можно несколько времён за день: кнопка с временем, плюс или «Добавить упоминание».'),
+-   G('Мелодия','10 готовых мелодий, прослушивание, своя мелодия из файла телефона, удаление своей.'),
+-   G('Когда сработало','Окно с названием и примечанием, кнопка времени упоминания. «ОК» выключает это срабатывание. «Отложить» — повтор через 10 минут. Если ОК не нажать, повтор сам через 10 минут. «Открыть документ» — в редактор.')
+-  ])
+- ]),
+- G('Аккаунт и безопасность','ПИН, выход, данные профиля.',[
+-  G('Вход по ПИН-коду','Меню → «Вход по ПИН-коду: вкл/выкл» или галочка в настройке аккаунта. Включено — при открытии редактора экран с цифрами. Выключено — вход логином и паролем.'),
+-  G('Сменить ПИН','Меню → «Сменить ПИН-код». Сначала текущий, затем новый два раза. 3–8 цифр.'),
+-  G('Автовыход на ПИН','Только если ПИН включён. Меню → время бездействия. Документы сохранятся, откроется ввод ПИН.'),
+-  G('Настройка аккаунта','Шестерёнка в подвале. Ник, почта, новый пароль (нужен текущий пароль).'),
+-  G('Выход из аккаунта','Дверь в подвале. Изменения сохраняются. Откроется страница входа, не регистрация.'),
+-  G('Восстановление пароля','На странице входа синяя кнопка. Данные уходят на почту аккаунта.')
+- ]),
+- G('Экспорт и приложение','Текст, Word и установка на телефон.',[
+-  G('Скачать TXT','Меню → «Скачать (.txt)». Файл с названием документа и нумерацией строк.'),
+-  G('Копировать текст','Меню → «Копировать текст». Тот же текст в буфер обмена, файл не создаётся.'),
+-  G('Сохранить в Word','Меню → «Сохранить в Word (.docx)». Шрифты, цвет, нумерация и фото попадают в файл.'),
+-  G('Скачать приложение','Значок у копирайта внизу. Список APK, которые загрузил администратор.')
+- ]),
+- G('Подвал','Полоса в самом низу страницы, после текста.',[
+-  G('Ник и выход','Слева выход и ваш ник.'),
+-  G('Подсказки','Кнопка «?». Краткая шпаргалка по клавишам и жестам.'),
+-  G('Подвал под страницей','Подвал не накрывает список. Прокрутите до конца — он стоит после последней строки. На телефоне так же.')
+- ])
+-];
+-function gPath(a){return a.join('.')}
+-function renderGuideNode(node,path,box){
+-  const id=gPath(path),has=!!(node.d||(node.k&&node.k.length)),open=gOpen.has(id);
+-  const row=el('div','gn'+(open?' open':''));
+-  row.append(el('span','gtog',has?'▶':''),el('span','gtit',node.t));
+-  row.onclick=()=>{if(!has)return;gOpen.has(id)?gOpen.delete(id):gOpen.add(id);renderGuide()};
+-  box.append(row);
+-  if(!open)return;
+-  if(node.d)box.append(el('div','gd',node.d));
+-  if(node.k&&node.k.length){const wrap=el('div','gk');node.k.forEach((ch,i)=>renderGuideNode(ch,path.concat(i),wrap));box.append(wrap)}
+-}
+-function renderGuide(){
+-  const box=$('gtree');box.textContent='';
+-  GUIDE.forEach((n,i)=>renderGuideNode(n,[i],box));
+-  footFit();
+-}
+-function openGuide(){
+-  closeBoard();guideOpen=true;
+-  $('top').classList.add('gm');$('mHelp').classList.add('on');
+-  document.querySelector('main').hidden=true;$('board').hidden=true;$('guide').hidden=false;$('zoomPop').hidden=true;$('dd').hidden=true;
+-  renderGuide();scrollTo(0,0);
+-}
+-function closeGuide(){
+-  if(!guideOpen)return;guideOpen=false;
+-  $('top').classList.remove('gm');$('mHelp').classList.remove('on');
+-  $('guide').hidden=true;document.querySelector('main').hidden=false;footFit();
+-}
+-$('mHelp').onclick=()=>guideOpen?closeGuide():openGuide();
+-$('mView').addEventListener('click',()=>{if(guideOpen)closeGuide()});
+-new ResizeObserver(footFit).observe($('guide'));
+ 
+ /*fix50: вложения в строке — фото и файлы*/
+ const AT_MAX=25*1024*1024;
+ const AT_IMG=['jpg','jpeg','png','gif','webp','bmp'],AT_VID=['mp4','webm','mov'],AT_AUD=['mp3','wav','ogg','m4a'],AT_TXT=['txt','csv','md','json','log'];
+ let atCtxT=0,atTarget=null;
+ const atExt=n=>{const m=/\.([A-Za-z0-9]{1,8})$/.exec(String(n||''));return m?m[1].toLowerCase():''};
+-const atUrl=at=>'uploads/'+encodeURIComponent(at.n);
++const atUrl=at=>'index.php?api=up&n='+encodeURIComponent(at.n);
+ const atSize=s=>{s=+s||0;return s>=1048576?(s/1048576).toFixed(1)+' МБ':s>=1024?Math.round(s/1024)+' КБ':s+' Б'};
+ function atKind(at){
+   const e=atExt(at.n);
+@@ -3728,7 +3828,7 @@ function offWr(k,v){
+   }
+ }
+ function offPutDoc(d){
+-  if(!d||!d.id)return;
++  if(GUIDE_MODE||!d||!d.id)return;
+   if(offWr('d_'+d.id,d)){OFFMETA[d.id]={rev:d.rev||0,updated:d.updated||0,t:Date.now()};offWr('meta',OFFMETA)}
+ }
+ const offGetDoc=id=>offRd('d_'+id);
+@@ -3893,7 +3993,34 @@ async function classicLoad(a){
+     show();
+   }else showEmpty();
+ }
++/* fix60: режим правки страницы «Инструкция» (index.php?guide=edit, только admin) */
++function guideApi(a,body,q){
++  if(a==='guide_save'){
++    return fetch('index.php?guide=save',{method:'POST',body:JSON.stringify({items:(body&&body.items)||[]})})
++      .then(r=>r.json()).catch(()=>({error:'net'}));
++  }
++  if(a==='list'||a==='cats')return Promise.resolve([]);
++  return Promise.resolve({ok:true});
++}
++function guideBoot(){
++  document.body.classList.add('gmode');
++  const d=GUIDE_DOC||{};
++  S=docState({id:'guide',title:'Инструкция',rev:d.rev||0,canEdit:true,isOwner:true,access:'owner',items:d.items||[]});
++  cur=0;H=[];R=[];dirty=false;ORDER=['guide'];OPEN.guide={S,H,R,dirty,cur};PANES=['guide'];
++  $('top').inert=false;document.querySelector('main').inert=false;
++  $('gEd').hidden=false;
++  show();fixTop();
++}
++async function guideExit(withSave){
++  if(withSave){
++    await save();
++    if(dirty)return;                       // сохранить не удалось — остаёмся в редакторе
++  }else if(dirty&&!confirm('Выйти без сохранения? Все несохранённые изменения будут потеряны.'))return;
++  leaving=true;dirty=false;try{setDirty(false);OPEN.guide.dirty=false}catch(e){}
++  location.href='index.php?p=admin';
++}
+ (async()=>{
++  if(GUIDE_MODE){guideBoot();return}/*fix60*/
+   syncT0=Date.now();
+   BG.n++;
+   let drawn=false;
+@@ -3930,10 +4057,12 @@ async function classicLoad(a){
+     BG.n--;syncHide();refreshBadges();
+   }
+ })();
++$('gSX').onclick=()=>guideExit(true);$('gEX').onclick=()=>guideExit(false);/*fix60*/
+ addEventListener('online',()=>{NETDOWN=false;bgRun()});
+ addEventListener('offline',()=>{NETDOWN=true;refreshBadges()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)bgRun()});
+ setInterval(()=>{if(!document.hidden)bgRun()},45000);
+ </script>
++<script src="help/guide.js"></script>
+ </body>
+ </html>
+diff --git a/app/src/main/java/site/kentok/lists/MainActivity.kt b/app/src/main/java/site/kentok/lists/MainActivity.kt
+index f848a32..55fdfb3 100644
+--- a/app/src/main/java/site/kentok/lists/MainActivity.kt
++++ b/app/src/main/java/site/kentok/lists/MainActivity.kt
+@@ -74,6 +74,42 @@ class MainActivity : ComponentActivity() {
+         if (uri != null) cb?.onReceiveValue(arrayOf(uri)) else cb?.onReceiveValue(null)
+     }
+ 
++    /** Выбор файла .edOk (и любых не-картинок): без разрешений, через системный проводник. */
++    private val pickDoc = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
++        val cb = filePathCallback
++        filePathCallback = null
++        if (uri != null) cb?.onReceiveValue(arrayOf(uri)) else cb?.onReceiveValue(null)
++    }
++
++    private class CreateAnyDoc : androidx.activity.result.contract.ActivityResultContract<Array<String>, Uri?>() {
++        override fun createIntent(context: android.content.Context, input: Array<String>) =
++            android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
++                .addCategory(android.content.Intent.CATEGORY_OPENABLE)
++                .setType(input[1])
++                .putExtra(android.content.Intent.EXTRA_TITLE, input[0])
++
++        override fun parseResult(resultCode: Int, intent: android.content.Intent?): Uri? =
++            if (resultCode == android.app.Activity.RESULT_OK) intent?.data else null
++    }
++
++    private var pendingSaveBytes: ByteArray? = null
++    private val saveDoc = registerForActivityResult(CreateAnyDoc()) { uri ->
++        val bytes = pendingSaveBytes
++        pendingSaveBytes = null
++        if (uri != null && bytes != null) {
++            val ok = try {
++                contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } != null
++            } catch (_: Exception) {
++                false
++            }
++            android.widget.Toast.makeText(
++                this,
++                if (ok) "Файл сохранён" else "Не удалось записать файл",
++                android.widget.Toast.LENGTH_LONG
++            ).show()
++        }
++    }
++
+     private val requestMediaPerm = registerForActivityResult(
+         ActivityResultContracts.RequestPermission()
+     ) { granted ->
+@@ -90,6 +126,11 @@ class MainActivity : ComponentActivity() {
+     ): Boolean {
+         filePathCallback?.onReceiveValue(null)
+         filePathCallback = callback
++        val accept = params?.acceptTypes?.joinToString(",").orEmpty().lowercase()
++        if (accept.contains("edok") || (accept.isNotBlank() && !accept.contains("image"))) {
++            pickDoc.launch(arrayOf("*/*"))
++            return true
++        }
+         val need = if (Build.VERSION.SDK_INT >= 33) {
+             Manifest.permission.READ_MEDIA_IMAGES
+         } else {
+@@ -100,7 +141,16 @@ class MainActivity : ComponentActivity() {
+         return true
+     }
+ 
++    override fun onDestroy() {
++        site.kentok.lists.util.FileSaveHub.handler = null
++        super.onDestroy()
++    }
++
+     override fun onCreate(savedInstanceState: Bundle?) {
++        site.kentok.lists.util.FileSaveHub.handler = { name, mime, bytes ->
++            pendingSaveBytes = bytes
++            saveDoc.launch(arrayOf(name, mime))
++        }
+         val splash = installSplashScreen()
+         splash.setKeepOnScreenCondition { keepSystemSplash.get() }
+         super.onCreate(savedInstanceState)
+diff --git a/app/src/main/java/site/kentok/lists/data/model/Models.kt b/app/src/main/java/site/kentok/lists/data/model/Models.kt
+index 124a331..975e052 100644
+--- a/app/src/main/java/site/kentok/lists/data/model/Models.kt
++++ b/app/src/main/java/site/kentok/lists/data/model/Models.kt
+@@ -17,7 +17,30 @@ data class DocItem(
+     val iw: Int = 0,
+     val ix: Int = 0,
+     val iy: Int = 0,
+-    val ip: String = "below"
++    val ip: String = "below",
++    /** v2.8.0: нумерация без отступа, «цифровые поля», фон, вложение (как на сайте) */
++    val nf: Boolean = false,
++    val cl: Boolean = false,
++    val cx: Boolean = false,
++    val cc: List<CalcCell> = emptyList(),
++    val bg: String = "",
++    val at: DocAtt? = null
++)
++
++@Serializable
++data class CalcCell(
++    val v: String = "0",
++    val op: String = "",
++    val m: String = "sum",
++    val up: Boolean = true,
++    val open: Boolean = true
++)
++
++@Serializable
++data class DocAtt(
++    val n: String = "",
++    val o: String = "file",
++    val s: Long = 0L
+ )
+ 
+ @Serializable
+@@ -31,7 +54,9 @@ data class Document(
+     /** локальный черновик ещё не отправлен */
+     val dirty: Boolean = false,
+     /** база ревизии сервера, с которой сравниваем */
+-    val baseRev: Int = 0
++    val baseRev: Int = 0,
++    /** линии документа: h, v, all, none (пусто = как на сервере по умолчанию) */
++    val grid: String = ""
+ )
+ 
+ @Serializable
+diff --git a/app/src/main/java/site/kentok/lists/data/remote/ApiClient.kt b/app/src/main/java/site/kentok/lists/data/remote/ApiClient.kt
+index a08513e..b91b0b9 100644
+--- a/app/src/main/java/site/kentok/lists/data/remote/ApiClient.kt
++++ b/app/src/main/java/site/kentok/lists/data/remote/ApiClient.kt
+@@ -40,7 +40,7 @@ import java.util.concurrent.TimeUnit
+ import java.util.concurrent.atomic.AtomicReference
+ 
+ class ApiClient {
+-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
++    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true; isLenient = true }
+     private val media = "application/json; charset=utf-8".toMediaType()
+     private val form = "application/x-www-form-urlencoded; charset=utf-8".toMediaType()
+     private val viewId = AtomicReference("")
+@@ -317,7 +317,8 @@ class ApiClient {
+             // время последнего изменения с сервера — не «сейчас», иначе каждый load ломает diff-синк
+             updated = updated,
+             dirty = false,
+-            baseRev = rev
++            baseRev = rev,
++            grid = (obj["grid"] as? JsonPrimitive)?.content?.takeIf { it == "h" || it == "v" || it == "all" || it == "none" }.orEmpty()
+         )
+     }
+ 
+@@ -334,6 +335,7 @@ class ApiClient {
+             put("title", doc.title)
+             put("cat", doc.cat)
+             put("rev", rev)
++            if (doc.grid.isNotBlank()) put("grid", doc.grid)
+             put("items", json.parseToJsonElement(json.encodeToString(doc.items)))
+         }
+         val (code, body) = postJson("index.php?api=save", payload.toString())
+diff --git a/app/src/main/java/site/kentok/lists/ui/webview/EditorBridge.kt b/app/src/main/java/site/kentok/lists/ui/webview/EditorBridge.kt
+index a93e908..0d4c62d 100644
+--- a/app/src/main/java/site/kentok/lists/ui/webview/EditorBridge.kt
++++ b/app/src/main/java/site/kentok/lists/ui/webview/EditorBridge.kt
+@@ -27,7 +27,7 @@ class EditorBridge(
+     private val onLogout: () -> Unit
+ ) {
+     private val main = Handler(Looper.getMainLooper())
+-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
++    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true; isLenient = true }
+ 
+     @JavascriptInterface
+     fun isOnline(): String {
+@@ -52,7 +52,7 @@ class EditorBridge(
+                 "list" -> cacheList(responseJson)
+                 "load" -> cacheLoad(responseJson)
+                 "save" -> cacheSave(bodyJson, responseJson)
+-                "create" -> cacheCreate(responseJson)
++                "create" -> cacheCreate(responseJson, bodyJson)
+                 "cats" -> cacheCats(responseJson)
+                 "catsave" -> {
+                     val body = parseObj(bodyJson)
+@@ -88,6 +88,22 @@ class EditorBridge(
+         } catch (_: Exception) {}
+     }
+ 
++    /**
++     * Сохранение файла из редактора (.edOk, .txt, .docx): открывает системное окно
++     * «Сохранить как». Данные приходят в base64. Возвращает "1" если окно открыто.
++     */
++    @JavascriptInterface
++    fun saveFile(name: String, mime: String, b64: String): String {
++        return try {
++            val h = site.kentok.lists.util.FileSaveHub.handler ?: return "0"
++            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
++            main.post { h(name, mime.ifBlank { "application/octet-stream" }, bytes) }
++            "1"
++        } catch (_: Throwable) {
++            "0"
++        }
++    }
++
+     @JavascriptInterface
+     fun onKicked() {
+         main.post { onKicked.invoke() }
+@@ -142,7 +158,8 @@ class EditorBridge(
+                     baseRev = nextRev,
+                     items = items.ifEmpty { listOf(DocItem()) },
+                     updated = now,
+-                    dirty = true
++                    dirty = true,
++                    grid = gridOf(o["grid"]).ifBlank { prev?.grid.orEmpty() }
+                 )
+                 app.store.save(doc)
+                 """{"ok":true,"rev":$nextRev}"""
+@@ -150,7 +167,9 @@ class EditorBridge(
+             "create" -> {
+                 val now = System.currentTimeMillis() / 1000
+                 val id = "local_${now}_${(1000..9999).random()}"
++                val grid = gridOf(parseObj(bodyJson)?.get("grid"))
+                 val doc = Document(
++                    grid = grid,
+                     id = id,
+                     title = "Новая страница",
+                     items = listOf(DocItem()),
+@@ -165,6 +184,7 @@ class EditorBridge(
+                     put("title", doc.title)
+                     put("cat", "")
+                     put("rev", 0)
++                    put("grid", grid)
+                     put("items", json.parseToJsonElement(json.encodeToString(doc.items)))
+                 }.toString()
+             }
+@@ -252,7 +272,8 @@ class EditorBridge(
+                 baseRev = rev,
+                 items = items.ifEmpty { listOf(DocItem()) },
+                 updated = System.currentTimeMillis() / 1000,
+-                dirty = false
++                dirty = false,
++                grid = gridOf(o["grid"])
+             )
+         )
+     }
+@@ -278,12 +299,13 @@ class EditorBridge(
+                 baseRev = rev,
+                 items = items.ifEmpty { listOf(DocItem()) },
+                 updated = System.currentTimeMillis() / 1000,
+-                dirty = false
++                dirty = false,
++                grid = gridOf(body["grid"]).ifBlank { app.store.load(id)?.grid.orEmpty() }
+             )
+         )
+     }
+ 
+-    private fun cacheCreate(responseJson: String) {
++    private fun cacheCreate(responseJson: String, bodyJson: String?) {
+         val o = parseObj(responseJson) ?: return
+         val id = (o["id"] as? JsonPrimitive)?.content ?: return
+         val title = (o["title"] as? JsonPrimitive)?.content ?: "Новая страница"
+@@ -302,7 +324,8 @@ class EditorBridge(
+                 baseRev = rev,
+                 items = items.ifEmpty { listOf(DocItem()) },
+                 updated = System.currentTimeMillis() / 1000,
+-                dirty = false
++                dirty = false,
++                grid = gridOf(o["grid"]).ifBlank { gridOf(parseObj(bodyJson)?.get("grid")) }
+             )
+         )
+     }
+@@ -324,9 +347,15 @@ class EditorBridge(
+         put("title", doc.title)
+         put("cat", doc.cat)
+         put("rev", doc.rev)
++        if (doc.grid.isNotBlank()) put("grid", doc.grid)
+         put("items", json.parseToJsonElement(json.encodeToString(doc.items)))
+     }.toString()
+ 
++    private fun gridOf(el: kotlinx.serialization.json.JsonElement?): String {
++        val g = (el as? JsonPrimitive)?.content.orEmpty()
++        return if (g == "h" || g == "v" || g == "all" || g == "none") g else ""
++    }
++
+     private fun parseObj(s: String?): JsonObject? {
+         if (s.isNullOrBlank() || s == "null") return null
+         return try {
+diff --git a/app/src/main/java/site/kentok/lists/ui/webview/EditorShell.kt b/app/src/main/java/site/kentok/lists/ui/webview/EditorShell.kt
+index af788c7..1619ff7 100644
+--- a/app/src/main/java/site/kentok/lists/ui/webview/EditorShell.kt
++++ b/app/src/main/java/site/kentok/lists/ui/webview/EditorShell.kt
+@@ -88,6 +88,8 @@ object EditorShell {
+                 .replace("__APP_VER_HTML__", "v" + BuildConfig.VERSION_NAME)
+                 .replace("__VIEW_JSON__", JSONObject.quote(viewId))
+                 .replace("__ME_JSON__", me.toString())
++                .replace("__GUIDE_MODE__", "false")
++                .replace("__GUIDE_JSON__", "null")
+                 .replace("__FOLDER_SVG_JSON__", JSONObject.quote(FOLDER_SVG))
+                 .replace("__SHARE_SVG_JSON__", JSONObject.quote(shareIconHtml(context)))
+             val bytes = html.toByteArray(StandardCharsets.UTF_8)
+diff --git a/app/src/main/java/site/kentok/lists/ui/webview/EditorWebView.kt b/app/src/main/java/site/kentok/lists/ui/webview/EditorWebView.kt
+index 960479c..91142b8 100644
+--- a/app/src/main/java/site/kentok/lists/ui/webview/EditorWebView.kt
++++ b/app/src/main/java/site/kentok/lists/ui/webview/EditorWebView.kt
+@@ -101,6 +101,10 @@ fun EditorWebView(
+                                 EditorShell.documentResponse(ctx, app.session, viewId)?.let { return it }
+                             }
+                             val path = request.url?.path.orEmpty()
++                            // help/guide.js: из сети; без сети — встроенная копия
++                            if (path.endsWith("/help/guide.js") && !app.connectivity.hasSystemNetwork()) {
++                                EditorShell.assetResponse(ctx, path)?.let { return it }
++                            }
+                             if (path.endsWith(".png") || path.endsWith(".svg") ||
+                                 path.endsWith("manifest.json") || path.endsWith("sw.js")
+                             ) {
+diff --git a/app/src/main/java/site/kentok/lists/util/FileSaveHub.kt b/app/src/main/java/site/kentok/lists/util/FileSaveHub.kt
+new file mode 100644
+index 0000000..7dc18fb
+--- /dev/null
++++ b/app/src/main/java/site/kentok/lists/util/FileSaveHub.kt
+@@ -0,0 +1,7 @@
++package site.kentok.lists.util
++
++/** Мост «WebView → системное окно сохранения файла». Регистрируется в MainActivity. */
++object FileSaveHub {
++    @Volatile
++    var handler: ((name: String, mime: String, bytes: ByteArray) -> Unit)? = null
++}
