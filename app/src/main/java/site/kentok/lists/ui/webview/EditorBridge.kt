@@ -27,7 +27,7 @@ class EditorBridge(
     private val onLogout: () -> Unit
 ) {
     private val main = Handler(Looper.getMainLooper())
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true; isLenient = true }
 
     @JavascriptInterface
     fun isOnline(): String {
@@ -52,7 +52,7 @@ class EditorBridge(
                 "list" -> cacheList(responseJson)
                 "load" -> cacheLoad(responseJson)
                 "save" -> cacheSave(bodyJson, responseJson)
-                "create" -> cacheCreate(responseJson)
+                "create" -> cacheCreate(responseJson, bodyJson)
                 "cats" -> cacheCats(responseJson)
                 "catsave" -> {
                     val body = parseObj(bodyJson)
@@ -86,6 +86,22 @@ class EditorBridge(
                 }
             }
         } catch (_: Exception) {}
+    }
+
+    /**
+     * Сохранение файла из редактора (.edOk, .txt, .docx): открывает системное окно
+     * «Сохранить как». Данные приходят в base64. Возвращает "1" если окно открыто.
+     */
+    @JavascriptInterface
+    fun saveFile(name: String, mime: String, b64: String): String {
+        return try {
+            val h = site.kentok.lists.util.FileSaveHub.handler ?: return "0"
+            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+            main.post { h(name, mime.ifBlank { "application/octet-stream" }, bytes) }
+            "1"
+        } catch (_: Throwable) {
+            "0"
+        }
     }
 
     @JavascriptInterface
@@ -142,7 +158,8 @@ class EditorBridge(
                     baseRev = nextRev,
                     items = items.ifEmpty { listOf(DocItem()) },
                     updated = now,
-                    dirty = true
+                    dirty = true,
+                    grid = gridOf(o["grid"]).ifBlank { prev?.grid.orEmpty() }
                 )
                 app.store.save(doc)
                 """{"ok":true,"rev":$nextRev}"""
@@ -150,7 +167,9 @@ class EditorBridge(
             "create" -> {
                 val now = System.currentTimeMillis() / 1000
                 val id = "local_${now}_${(1000..9999).random()}"
+                val grid = gridOf(parseObj(bodyJson)?.get("grid"))
                 val doc = Document(
+                    grid = grid,
                     id = id,
                     title = "Новая страница",
                     items = listOf(DocItem()),
@@ -165,6 +184,7 @@ class EditorBridge(
                     put("title", doc.title)
                     put("cat", "")
                     put("rev", 0)
+                    put("grid", grid)
                     put("items", json.parseToJsonElement(json.encodeToString(doc.items)))
                 }.toString()
             }
@@ -252,7 +272,8 @@ class EditorBridge(
                 baseRev = rev,
                 items = items.ifEmpty { listOf(DocItem()) },
                 updated = System.currentTimeMillis() / 1000,
-                dirty = false
+                dirty = false,
+                grid = gridOf(o["grid"])
             )
         )
     }
@@ -278,12 +299,13 @@ class EditorBridge(
                 baseRev = rev,
                 items = items.ifEmpty { listOf(DocItem()) },
                 updated = System.currentTimeMillis() / 1000,
-                dirty = false
+                dirty = false,
+                grid = gridOf(body["grid"]).ifBlank { app.store.load(id)?.grid.orEmpty() }
             )
         )
     }
 
-    private fun cacheCreate(responseJson: String) {
+    private fun cacheCreate(responseJson: String, bodyJson: String?) {
         val o = parseObj(responseJson) ?: return
         val id = (o["id"] as? JsonPrimitive)?.content ?: return
         val title = (o["title"] as? JsonPrimitive)?.content ?: "Новая страница"
@@ -302,7 +324,8 @@ class EditorBridge(
                 baseRev = rev,
                 items = items.ifEmpty { listOf(DocItem()) },
                 updated = System.currentTimeMillis() / 1000,
-                dirty = false
+                dirty = false,
+                grid = gridOf(o["grid"]).ifBlank { gridOf(parseObj(bodyJson)?.get("grid")) }
             )
         )
     }
@@ -324,8 +347,14 @@ class EditorBridge(
         put("title", doc.title)
         put("cat", doc.cat)
         put("rev", doc.rev)
+        if (doc.grid.isNotBlank()) put("grid", doc.grid)
         put("items", json.parseToJsonElement(json.encodeToString(doc.items)))
     }.toString()
+
+    private fun gridOf(el: kotlinx.serialization.json.JsonElement?): String {
+        val g = (el as? JsonPrimitive)?.content.orEmpty()
+        return if (g == "h" || g == "v" || g == "all" || g == "none") g else ""
+    }
 
     private fun parseObj(s: String?): JsonObject? {
         if (s.isNullOrBlank() || s == "null") return null

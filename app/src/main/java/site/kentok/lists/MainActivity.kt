@@ -74,6 +74,42 @@ class MainActivity : ComponentActivity() {
         if (uri != null) cb?.onReceiveValue(arrayOf(uri)) else cb?.onReceiveValue(null)
     }
 
+    /** Выбор файла .edOk (и любых не-картинок): без разрешений, через системный проводник. */
+    private val pickDoc = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val cb = filePathCallback
+        filePathCallback = null
+        if (uri != null) cb?.onReceiveValue(arrayOf(uri)) else cb?.onReceiveValue(null)
+    }
+
+    private class CreateAnyDoc : androidx.activity.result.contract.ActivityResultContract<Array<String>, Uri?>() {
+        override fun createIntent(context: android.content.Context, input: Array<String>) =
+            android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                .setType(input[1])
+                .putExtra(android.content.Intent.EXTRA_TITLE, input[0])
+
+        override fun parseResult(resultCode: Int, intent: android.content.Intent?): Uri? =
+            if (resultCode == android.app.Activity.RESULT_OK) intent?.data else null
+    }
+
+    private var pendingSaveBytes: ByteArray? = null
+    private val saveDoc = registerForActivityResult(CreateAnyDoc()) { uri ->
+        val bytes = pendingSaveBytes
+        pendingSaveBytes = null
+        if (uri != null && bytes != null) {
+            val ok = try {
+                contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } != null
+            } catch (_: Exception) {
+                false
+            }
+            android.widget.Toast.makeText(
+                this,
+                if (ok) "Файл сохранён" else "Не удалось записать файл",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     private val requestMediaPerm = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -90,6 +126,11 @@ class MainActivity : ComponentActivity() {
     ): Boolean {
         filePathCallback?.onReceiveValue(null)
         filePathCallback = callback
+        val accept = params?.acceptTypes?.joinToString(",").orEmpty().lowercase()
+        if (accept.contains("edok") || (accept.isNotBlank() && !accept.contains("image"))) {
+            pickDoc.launch(arrayOf("*/*"))
+            return true
+        }
         val need = if (Build.VERSION.SDK_INT >= 33) {
             Manifest.permission.READ_MEDIA_IMAGES
         } else {
@@ -100,7 +141,16 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    override fun onDestroy() {
+        site.kentok.lists.util.FileSaveHub.handler = null
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        site.kentok.lists.util.FileSaveHub.handler = { name, mime, bytes ->
+            pendingSaveBytes = bytes
+            saveDoc.launch(arrayOf(name, mime))
+        }
         val splash = installSplashScreen()
         splash.setKeepOnScreenCondition { keepSystemSplash.get() }
         super.onCreate(savedInstanceState)

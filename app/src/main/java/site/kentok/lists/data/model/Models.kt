@@ -17,7 +17,30 @@ data class DocItem(
     val iw: Int = 0,
     val ix: Int = 0,
     val iy: Int = 0,
-    val ip: String = "below"
+    val ip: String = "below",
+    /** v2.8.0: нумерация без отступа, «цифровые поля», фон, вложение (как на сайте) */
+    val nf: Boolean = false,
+    val cl: Boolean = false,
+    val cx: Boolean = false,
+    val cc: List<CalcCell> = emptyList(),
+    val bg: String = "",
+    val at: DocAtt? = null
+)
+
+@Serializable
+data class CalcCell(
+    val v: String = "0",
+    val op: String = "",
+    val m: String = "sum",
+    val up: Boolean = true,
+    val open: Boolean = true
+)
+
+@Serializable
+data class DocAtt(
+    val n: String = "",
+    val o: String = "file",
+    val s: Long = 0L
 )
 
 @Serializable
@@ -31,7 +54,9 @@ data class Document(
     /** локальный черновик ещё не отправлен */
     val dirty: Boolean = false,
     /** база ревизии сервера, с которой сравниваем */
-    val baseRev: Int = 0
+    val baseRev: Int = 0,
+    /** линии документа: h, v, all, none (пусто = как на сервере по умолчанию) */
+    val grid: String = ""
 )
 
 @Serializable

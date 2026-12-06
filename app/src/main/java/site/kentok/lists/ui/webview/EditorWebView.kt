@@ -101,6 +101,10 @@ fun EditorWebView(
                                 EditorShell.documentResponse(ctx, app.session, viewId)?.let { return it }
                             }
                             val path = request.url?.path.orEmpty()
+                            // help/guide.js: из сети; без сети — встроенная копия
+                            if (path.endsWith("/help/guide.js") && !app.connectivity.hasSystemNetwork()) {
+                                EditorShell.assetResponse(ctx, path)?.let { return it }
+                            }
                             if (path.endsWith(".png") || path.endsWith(".svg") ||
                                 path.endsWith("manifest.json") || path.endsWith("sw.js")
                             ) {

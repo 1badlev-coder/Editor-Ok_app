@@ -40,7 +40,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 class ApiClient {
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true; isLenient = true }
     private val media = "application/json; charset=utf-8".toMediaType()
     private val form = "application/x-www-form-urlencoded; charset=utf-8".toMediaType()
     private val viewId = AtomicReference("")
@@ -317,7 +317,8 @@ class ApiClient {
             // время последнего изменения с сервера — не «сейчас», иначе каждый load ломает diff-синк
             updated = updated,
             dirty = false,
-            baseRev = rev
+            baseRev = rev,
+            grid = (obj["grid"] as? JsonPrimitive)?.content?.takeIf { it == "h" || it == "v" || it == "all" || it == "none" }.orEmpty()
         )
     }
 
@@ -334,6 +335,7 @@ class ApiClient {
             put("title", doc.title)
             put("cat", doc.cat)
             put("rev", rev)
+            if (doc.grid.isNotBlank()) put("grid", doc.grid)
             put("items", json.parseToJsonElement(json.encodeToString(doc.items)))
         }
         val (code, body) = postJson("index.php?api=save", payload.toString())

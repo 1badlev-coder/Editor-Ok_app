@@ -88,6 +88,8 @@ object EditorShell {
                 .replace("__APP_VER_HTML__", "v" + BuildConfig.VERSION_NAME)
                 .replace("__VIEW_JSON__", JSONObject.quote(viewId))
                 .replace("__ME_JSON__", me.toString())
+                .replace("__GUIDE_MODE__", "false")
+                .replace("__GUIDE_JSON__", "null")
                 .replace("__FOLDER_SVG_JSON__", JSONObject.quote(FOLDER_SVG))
                 .replace("__SHARE_SVG_JSON__", JSONObject.quote(shareIconHtml(context)))
             val bytes = html.toByteArray(StandardCharsets.UTF_8)
