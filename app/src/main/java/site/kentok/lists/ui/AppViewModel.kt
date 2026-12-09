@@ -360,7 +360,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             try {
                                 claimEditorView()
                                 rememberViewId()
-                            } catch (_: Exception) {}
+                            } catch (e: Exception) {
+                                if (e is ApiException && (e.code == 409 || e.message == "superseded")) throw e
+                            }
                         }
                     } catch (e: Exception) {
                         if (e is ApiException && (e.code == 409 || e.message == "superseded")) {
@@ -517,7 +519,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 rememberViewId()
                 return
             }
-            val reclaimed = try { a.api.openView(existing) } catch (_: Exception) { "" }
+            // Если ПИН-код включён, сервер вернёт 409: активность переходит только после ввода ПИН-кода
+            val reclaimed = try {
+                a.api.openView(existing)
+            } catch (e: ApiException) {
+                if (e.code == 409 || e.message == "superseded") throw e
+                ""
+            } catch (_: Exception) {
+                ""
+            }
             if (reclaimed.isNotBlank()) {
                 a.session.viewId = reclaimed
                 a.api.setViewId(reclaimed)
@@ -534,16 +544,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun startViewWatch() {
         viewWatchJob?.cancel()
         viewWatchJob = viewModelScope.launch {
+            var goneCount = 0
             while (isActive) {
                 delay(5000)
                 if (!a.editorUnlocked()) continue
                 if (!a.connectivity.online.value && !a.connectivity.hasSystemNetwork()) continue
                 // Офлайн — считаем, что авторизация только на этом устройстве
                 try {
-                    val active = withContext(Dispatchers.IO) { a.api.pingActive() }
-                    if (active == false) {
+                    val state = withContext(Dispatchers.IO) { a.api.pingState() }
+                    if (state == "other") {
+                        // реально активно другое окно (на другом устройстве введён ПИН-код)
+                        goneCount = 0
                         lockToPin("Редактор открыт на другом устройстве")
                         break
+                    }
+                    if (state == "gone") {
+                        // вход или окно недействительны — это не «другое устройство»: пробуем обновить вход
+                        goneCount++
+                        withContext(Dispatchers.IO) { try { ensureServerSession() } catch (_: Exception) {} }
+                        if (goneCount >= 2) {
+                            lockToPin("Сеанс окна завершён. Введите ПИН-код.")
+                            break
+                        }
+                    } else if (state == "active") {
+                        goneCount = 0
                     }
                 } catch (e: ApiException) {
                     if (e.code == 409 || e.message == "superseded") {

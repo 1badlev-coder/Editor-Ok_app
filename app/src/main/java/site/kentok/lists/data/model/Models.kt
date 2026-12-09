@@ -109,7 +109,9 @@ data class AppVerResponse(
 @Serializable
 data class PingResponse(
     val ok: Boolean = false,
-    val active: Boolean? = null
+    val active: Boolean? = null,
+    /** active — окно активно; other — активно другое окно; gone — окно или вход недействительны */
+    val state: String? = null
 )
 
 @Serializable

@@ -197,6 +197,25 @@ class ApiClient {
         null
     }
 
+    /** "active" / "other" (реально активно другое окно) / "gone" (окно или вход недействительны); null = нет ответа. */
+    fun pingState(): String? = try {
+        val req = Request.Builder().url(url("index.php?api=ping")).withView().get().build()
+        pingHttp.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return null
+            val body = resp.body?.string().orEmpty()
+            val r = try { json.decodeFromString<PingResponse>(body) } catch (_: Exception) { null }
+            when {
+                r == null -> null
+                r.state != null -> r.state
+                r.active == true -> "active"
+                r.active == false -> "other"
+                else -> null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
     fun openView(preferView: String = ""): String {
         val payload = if (preferView.isNotBlank()) {
             buildJsonObject { put("view", preferView) }.toString()

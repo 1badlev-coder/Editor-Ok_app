@@ -369,6 +369,11 @@ __APP_DL_CSS__
 </style>
 <style id="devCss">
 body.nocx .cxbtn{display:none}
+.dv .dva{grid-column:2;grid-row:1 / span 3;display:flex;flex-direction:column;gap:6px}
+.dv .dva button{grid-column:auto;grid-row:auto}
+.dv .dvedit{grid-column:1 / span 2;grid-row:auto;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.dv .dvedit input{flex:1;min-width:130px;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+.dv .dvedit button{grid-column:auto;grid-row:auto}
 .gdo{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;margin-top:8px;font-size:15px;cursor:pointer}
 .gdo input{width:18px;height:18px;margin:0}
 .gdo:hover{background:#f1f5f9}
@@ -2842,7 +2847,7 @@ async function runSync(){
 }
 
 // ---- открыт другой редактор: сохранить всё и перейти на ввод ПИН-кода ----
-async function leaveToLogin(){
+async function leaveToLogin(gone){
   if(leaving||noKick)return;
   leaving=true;
   const T=LANG==='en'?'Another editor is open. Saving changes…':'Открыт другой редактор. Сохранение изменений…';
@@ -2859,7 +2864,7 @@ async function leaveToLogin(){
   syncShow(LANG==='en'?'Going to PIN screen…':'Переход на ввод ПИН-кода…',100);
   try{await api('release')}catch(e){}
   if(conflictNotes.length)alert(conflictNotes.join('\n\n'));
-  location.replace('index.php?k=1');
+  location.replace('index.php?k='+(gone?'3':'1'));
 }
 /* editor-ok Android: без lists_kick и без раннего ping-кика (цикл «открыт на другом устройстве») */
 if(window.EditorBridge){
@@ -2870,17 +2875,17 @@ if(window.EditorBridge){
       if(leaving||noKick)return;
       try{
         const r=await api('ping');
-        if(r&&r.active===false)leaveToLogin();
+        if(r&&r.state==='other')leaveToLogin();/* fix65: приложение — выход только при реальном переходе активности */
       }catch(e){}
     },8000);
   },15000);
-}else{
+}else if(!GUIDE_MODE){   /* fix65: страница правки «Инструкции» не вытесняет рабочие окна редактора */
   addEventListener('storage',e=>{if(e.key==='lists_kick')leaveToLogin()});
   try{localStorage.setItem('lists_kick',String(Date.now()))}catch(e){}
   setInterval(async()=>{
     if(leaving||noKick)return;
     const r=await api('ping');
-    if(r&&r.active===false)leaveToLogin();
+    if(r&&r.active===false)leaveToLogin(r.state==='gone');
   },5000);
 }
 
@@ -3207,6 +3212,27 @@ async function dvLoad(){
     const m=document.createElement('div');m.className='dvm';
     m.textContent='IP: '+(d.ip||'не определён')+' · Регион: '+(d.region||(d.ip?'определяется…':'не определён'));
     row.append(t,s,m);
+    if(d.custom)m.textContent+=' · Устройство: '+(d.auto||'—');
+    const act=document.createElement('div');act.className='dva';
+    {/* fix65: имя устройства — можно задать своё */
+      const rn=document.createElement('button');rn.type='button';rn.textContent='Имя';rn.title='Задать своё имя устройства';
+      rn.onclick=()=>{
+        rn.hidden=true;
+        const f=document.createElement('div');f.className='dvedit';
+        const inp=document.createElement('input');inp.type='text';inp.maxLength=40;inp.value=d.custom||'';inp.placeholder=d.auto||'Имя устройства';
+        const ok=document.createElement('button');ok.type='button';ok.textContent='Сохранить';
+        const no=document.createElement('button');no.type='button';no.textContent='Отмена';
+        ok.onclick=async()=>{
+          ok.disabled=true;const q=await api('devname',{id:d.id,name:inp.value.trim()});
+          if(q&&q.error){ok.disabled=false;$('dvErr').textContent=q.error==='net'?'Нет связи с сервером':q.error;return}
+          flash(q.name?'Имя устройства сохранено':'Имя сброшено: используется автоматическое');dvLoad();
+        };
+        no.onclick=()=>{f.remove();rn.hidden=false};
+        inp.onkeydown=e=>{if(e.key==='Enter')ok.click();if(e.key==='Escape')no.click()};
+        f.append(inp,ok,no);row.append(f);setTimeout(()=>inp.focus(),30);
+      };
+      act.append(rn);
+    }
     if(!d.cur){
       const x=document.createElement('button');x.type='button';x.className='danger';x.textContent='Удалить';
       x.onclick=async()=>{
@@ -3215,9 +3241,9 @@ async function dvLoad(){
         if(q&&q.error){x.disabled=false;$('dvErr').textContent=q.error==='net'?'Нет связи с сервером':q.error;return}
         flash('Устройство удалено');dvLoad();
       };
-      row.append(x);
+      act.append(x);
     }
-    box.append(row);
+    row.append(act);box.append(row);
   });
   if(r.list.some(d=>d.ip&&!d.region)&&dvTry++<3&&!$('devov').hidden)setTimeout(dvLoad,2500);
 }
