@@ -88,6 +88,26 @@ class EditorBridge(
         } catch (_: Exception) {}
     }
 
+    /** v2.9.0: копирование текста в буфер обмена Android. */
+    @JavascriptInterface
+    fun copyText(text: String): String {
+        return try {
+            val cm = app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Editor-Ok", text))
+            "1"
+        } catch (e: Exception) { "0" }
+    }
+
+    /** v2.9.0: текст из буфера обмена Android (пустая строка, если буфер пуст). */
+    @JavascriptInterface
+    fun getClipboard(): String {
+        return try {
+            val cm = app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val c = cm.primaryClip
+            if (c != null && c.itemCount > 0) c.getItemAt(0).coerceToText(app).toString() else ""
+        } catch (e: Exception) { "" }
+    }
+
     /**
      * Сохранение файла из редактора (.edOk, .txt, .docx): открывает системное окно
      * «Сохранить как». Данные приходят в base64. Возвращает "1" если окно открыто.

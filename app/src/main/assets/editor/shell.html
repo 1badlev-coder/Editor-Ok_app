@@ -326,6 +326,17 @@ __APP_DL_CSS__
 #ctx .atrow .atname span{overflow:hidden;text-overflow:ellipsis}
 #ctx .atrow .atdel{flex:none;width:auto;color:#b91c1c;font-weight:600}
 #ctx .atrow .atdel:hover{background:#fee2e2}
+/*fix66: копирование/вставка в меню, GIF и видео в строке*/
+#ctx .sep{height:1px;background:#e2e8f0;margin:3px 4px;flex:none}
+.atm{position:relative;display:block;width:max-content;max-width:calc(100% - 34px);margin:4px 0 6px 34px}
+.atm video,.atm img{display:block;max-width:100%;max-height:60vh;border-radius:8px;background:#0f172a0d}
+.atm img{cursor:zoom-in}
+.atm .atmx{position:absolute;top:4px;right:4px;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:#000a;color:#fff;font-size:18px;line-height:26px;cursor:pointer;opacity:.85}
+.atm .atmx:hover{opacity:1;background:#b91c1c}
+.pstov{position:fixed;inset:0;z-index:60;background:#0006;display:flex;align-items:center;justify-content:center;padding:14px}
+.pstbx{background:#fff;border-radius:12px;padding:14px;width:min(420px,100%);box-shadow:0 12px 40px #0004;display:flex;flex-direction:column;gap:10px}
+.pstbx b{font-size:15px}.pstbx textarea{width:100%;min-height:110px;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:8px;font:inherit}
+.pstbx div{display:flex;gap:8px;justify-content:flex-end}
 #atv{position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.97);display:flex;flex-direction:column;color:#fff}
 #atv[hidden]{display:none}
 #atv .atbar{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 68px 8px 14px;min-height:44px;box-sizing:border-box}
@@ -475,6 +486,8 @@ Ctrl+S — сохранить
 <div id="ctx" hidden></div>
 <input type="file" id="atfile" hidden>
 <input type="file" id="atimg" accept="image/*" hidden>
+<input type="file" id="atgif" accept="image/gif" hidden>
+<input type="file" id="atvid" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
 <div id="atv" hidden><div class="atbar"><span id="atvT"></span><a id="atvDl" href="#" download>Скачать</a></div><button id="atvX" type="button" aria-label="Закрыть" title="Закрыть (Esc)">×</button><div id="atvB"></div></div>
 <div class="ov" id="colorov" hidden>
   <div class="sheet">
@@ -1560,6 +1573,8 @@ function renderItemsInto(box, docId, active, focusPos){
     };
     ed.addEventListener('copy',cp);ed.addEventListener('cut',cp);
     ed.onpaste=e=>{
+      const pf=[...((e.clipboardData&&e.clipboardData.files)||[])].find(f=>f.type==='image/gif'||/^video\/(mp4|webm|quicktime)$/.test(f.type));/*fix66*/
+      if(pf&&canEditDoc(S)){e.preventDefault();atTarget={st:S,it:it};atOnPick({target:{files:[pf],value:''}});return}
       e.preventDefault();const txt=(e.clipboardData||window.clipboardData).getData('text/plain');
       let ct=null;try{ct=JSON.parse(LS('lists_clipt')||'null')}catch(x){}
       if(ct&&ct.p===txt&&ct.h)document.execCommand('insertHTML',false,ct.h);else document.execCommand('insertText',false,txt);
@@ -1577,7 +1592,7 @@ function renderItemsInto(box, docId, active, focusPos){
     }
     const body=el('div','body '+it.ip),im=it.img?imgBox(it,i):null;
     if(it.ip==='below'){body.append(wrap);if(im)body.append(im)}else{if(im)body.append(im);body.append(wrap)}
-    line.append(tg,num,body);if(it.at)line.append(atChip(it));/*fix50*/line.append(buildCalcUI(items,it,i,docId,active));row.append(line);box.append(row);
+    line.append(tg,num,body);if(it.at&&!atInline(it.at))line.append(atChip(it));/*fix50*/line.append(buildCalcUI(items,it,i,docId,active));row.append(line);if(it.at&&atInline(it.at))row.append(atMedia(it,i,active));/*fix66*/box.append(row);
     style(ed,num,it,row);
     if(it.n&&it.nf){const end=freeBlockEnd(items,i);if(end>i+1)skipUntil=end}
   });
@@ -1763,7 +1778,7 @@ function rowsSel(){
 }
 function copyRows(idx){
   LS('lists_clip',JSON.stringify(idx.map(i=>S.items[i])));
-  try{navigator.clipboard.writeText(idx.map(i=>plain(S.items[i].t)).join('\n'))}catch(e){}
+  copyToClip(idx.map(i=>plain(S.items[i].t)).join('\n'),'');/*fix66*/
   flash('Скопировано строк: '+idx.length);
 }
 
@@ -2579,7 +2594,64 @@ $('colorNone').onclick=()=>colorApply('');
 $('colorSave').onclick=colorSaveCustom;
 $('colorPick').oninput=()=>{};
 
+let ctxSel=null,ctxRng=null;/*fix66*/
 function ctxClose(){$('ctx').hidden=true}
+function copyToClip(t,msg){/*fix66: копирование в буфер обмена с запасными способами*/
+  t=String(t==null?'':t);
+  const done=()=>{if(msg)flash(msg)};
+  const fail=()=>flash('Не удалось скопировать');
+  const fb=()=>{
+    let ok=false;
+    try{
+      const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');
+      a.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.append(a);
+      a.select();a.setSelectionRange(0,a.value.length);ok=document.execCommand('copy');a.remove();
+    }catch(x){ok=false}
+    return ok;
+  };
+  try{if(window.EditorBridge&&typeof EditorBridge.copyText==='function'){EditorBridge.copyText(t);done();return}}catch(x){}
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(done,()=>{fb()?done():fail()});
+  }else{fb()?done():fail()}
+}
+function copySel(){
+  const c=ctxSel;if(!c||!c.t)return;
+  try{const d=document.createElement('div');d.appendChild(c.r.cloneContents());LS('lists_clipt',JSON.stringify({p:c.t,h:clean(d.innerHTML)}))}catch(x){}
+  copyToClip(c.t,'Скопировано');
+}
+function pasteInto(i,txt){
+  const ed=edOf(i);if(!ed||!txt||!canEditDoc(S))return;
+  ed.focus();
+  const r=ctxRng;ctxRng=null;
+  try{
+    if(r&&ed.contains(r.startContainer))sel(r);
+    else{const rg=document.createRange();rg.selectNodeContents(ed);rg.collapse(false);sel(rg)}
+  }catch(x){}
+  let ct=null;try{ct=JSON.parse(LS('lists_clipt')||'null')}catch(x){}
+  if(ct&&ct.p===txt&&ct.h)document.execCommand('insertHTML',false,ct.h);else document.execCommand('insertText',false,txt);
+  paintSpans(ed);
+}
+function pasteDlg(i){/*запасной вариант, если браузер не разрешил читать буфер обмена*/
+  const ov=el('div','pstov'),bx=el('div','pstbx');
+  const ta=el('textarea');ta.placeholder='Долгое нажатие или Ctrl+V — вставить текст сюда';
+  const bt=el('div'),ok=el('button','','Вставить'),no=el('button','','Отмена');ok.type=no.type='button';
+  const close=()=>ov.remove();
+  ok.onclick=()=>{const v=ta.value;close();pasteInto(i,v)};no.onclick=close;
+  ov.addEventListener('pointerdown',e=>{if(e.target===ov)close()});
+  bt.append(no,ok);bx.append(el('b','','Вставка из буфера обмена'),ta,bt);ov.append(bx);document.body.append(ov);
+  setTimeout(()=>ta.focus(),30);
+}
+async function pasteFromClip(i){
+  if(!canEditDoc(S))return;
+  let t=null;
+  try{
+    if(window.EditorBridge&&typeof EditorBridge.getClipboard==='function')t=EditorBridge.getClipboard();
+    else if(navigator.clipboard&&navigator.clipboard.readText)t=await navigator.clipboard.readText();
+  }catch(x){t=null}
+  if(t==null)return pasteDlg(i);
+  if(t==='')return flash('Буфер обмена пуст');
+  pasteInto(i,t);
+}
 function ctxOpen(i,x,y){
   ctxClose();ddClose();
   const box=$('ctx');box.textContent='';
@@ -2594,6 +2666,13 @@ function ctxOpen(i,x,y){
     :(n>1?('Свернуть до одной строки ('+n+')'):'Свернуть до одной строки'));
   b3.type='button';
   b3.onclick=()=>{ctxClose();cur=i;sync();rowToggleClamp(i)};
+  /*fix66: копировать выделенное / строку, вставить*/
+  const cb=[];
+  if(ctxSel&&ctxSel.t){const c1=el('button','','Копировать выделенное');c1.type='button';c1.onclick=()=>{ctxClose();copySel()};cb.push(c1)}
+  const c2=el('button','',n>1?('Копировать строки ('+n+')'):'Копировать строку');c2.type='button';
+  c2.onclick=()=>{ctxClose();copyRows(rows)};cb.push(c2);
+  if(canEditDoc(S)){const c3=el('button','','Вставить');c3.type='button';c3.onclick=()=>{ctxClose();pasteFromClip(i)};cb.push(c3)}
+  box.append(...cb,el('div','sep'));
   box.append(b1,b2,b3);atCtxItems(box,i);/*fix50*/
   box.hidden=false;
   const w=box.offsetWidth,h=box.offsetHeight;
@@ -2602,16 +2681,22 @@ function ctxOpen(i,x,y){
 }
 function bindRowCtx(row,i){
   const go=(x,y)=>{
+    const sl=getSelection();/*fix66: выделение и курсор запоминаем до открытия меню*/
+    ctxSel=null;ctxRng=null;
+    if(sl&&sl.rangeCount&&(row.contains(sl.anchorNode)||row.contains(sl.focusNode))){
+      ctxRng=sl.getRangeAt(0).cloneRange();
+      if(!sl.isCollapsed&&sl.toString())ctxSel={t:sl.toString(),r:sl.getRangeAt(0).cloneRange()};
+    }
     const doc=row.dataset.doc;if(doc)focusPane(doc);
     cur=i;sync();ctxOpen(i,x,y);
   };
   row.oncontextmenu=e=>{
-    if(e.target.closest('.grip,.im,.ck,.tg,.calc'))return;
+    if(e.target.closest('.grip,.im,.ck,.tg,.calc,.atm video,.atmx'))return;
     e.preventDefault();go(e.clientX,e.clientY);
   };
   let lp=null,sx=0,sy=0;
   row.addEventListener('touchstart',e=>{
-    if(e.target.closest('.grip,.im,.ck,.tg,.calc'))return;
+    if(e.target.closest('.grip,.im,.ck,.tg,.calc,.atm video,.atmx'))return;
     const t=e.touches[0];sx=t.clientX;sy=t.clientY;
     clearTimeout(lp);
     lp=setTimeout(()=>{lp=null;go(sx,sy)},550);
@@ -3751,6 +3836,11 @@ function atCtxItems(box,i){
     add.onclick=()=>{ctxClose();cur=i;sync();atPick(i,'any')};
     box.append(add);
   }
+  const gb=el('button','',it.at?'Заменить на GIF…':'Вставить GIF…');gb.type='button';/*fix66*/
+  gb.onclick=()=>{ctxClose();cur=i;sync();atPick(i,'gif')};
+  const vb=el('button','',it.at?'Заменить на видео…':'Вставить видео…');vb.type='button';
+  vb.onclick=()=>{ctxClose();cur=i;sync();atPick(i,'vid')};
+  box.append(gb,vb);
   if(it.at){
     const row=el('div','atrow');
     const open=el('button','atname');open.type='button';open.title='Открыть файл';
@@ -3764,7 +3854,7 @@ function atCtxItems(box,i){
 function atPick(i,k){/*fix51*/
   const st=S;if(!st.items[i]||!canEditDoc(st))return;
   atTarget={st,it:st.items[i]};
-  $(k==='img'?'atimg':'atfile').click();
+  $(k==='img'?'atimg':k==='gif'?'atgif':k==='vid'?'atvid':'atfile').click();/*fix66*/
 }
 function atRemove(i){
   const it=S.items[i];if(!it||!it.at||!canEditDoc(S))return;
@@ -3776,7 +3866,7 @@ const atOnPick=async e=>{
   if(!f||!tg)return;
   if(f.size>AT_MAX){alert('Файл больше 25 МБ — добавить его нельзя.');return}
   let blob=f,nm=(f.name||'file').slice(0,120);
-  if(/^image\//.test(f.type)&&f.size>8*1024*1024){blob=await shrink(f);nm=nm.replace(/\.[^.]*$/,'')+'.jpg'}
+  if(/^image\//.test(f.type)&&f.type!=='image/gif'&&f.size>8*1024*1024){/*fix66: GIF не пережимаем — потеряется анимация*/blob=await shrink(f);nm=nm.replace(/\.[^.]*$/,'')+'.jpg'}
   $('st').textContent='Загрузка файла…';
   let r=null;
   try{
@@ -3791,9 +3881,23 @@ const atOnPick=async e=>{
   if(!tg.st.items.includes(tg.it)){flash('Строка удалена — файл не добавлен');return}
   if(tg.st===S){hist('at');tg.it.at={n:r.name,o:nm,s:blob.size||f.size};setDirty(true)}
   else{tg.it.at={n:r.name,o:nm,s:blob.size||f.size};const o=OPEN[tg.st.id];if(o)o.dirty=true}
-  render();flash('Файл добавлен');
+  render();flash(atInline(tg.it.at)?(atKind(tg.it.at)==='vid'?'Видео добавлено':'GIF добавлена'):'Файл добавлен');/*fix66*/
 };
-$('atfile').onchange=atOnPick;$('atimg').onchange=atOnPick;/*fix51*/
+$('atfile').onchange=atOnPick;$('atimg').onchange=atOnPick;$('atgif').onchange=atOnPick;$('atvid').onchange=atOnPick;/*fix51,fix66*/
+const atInline=at=>{const e=atExt(at&&at.n);return e==='gif'||AT_VID.includes(e)};
+function atMedia(it,i,active){/*fix66: GIF и видео показываются прямо в строке*/
+  const at=it.at,w=el('div','atm');
+  if(atKind(at)==='vid'){
+    const v=el('video');v.controls=true;v.preload='metadata';v.setAttribute('playsinline','');v.src=atUrl(at);v.title=at.o||at.n;w.append(v);
+  }else{
+    const im=el('img');im.alt=at.o||at.n;im.loading='lazy';im.src=atUrl(at);im.title='Открыть';im.onclick=()=>atOpen(at);w.append(im);
+  }
+  if(active&&canEditDoc(S)){
+    const x=el('button','atmx','×');x.type='button';x.title='Убрать из строки';
+    x.onclick=e=>{e.preventDefault();e.stopPropagation();atRemove(i)};w.append(x);
+  }
+  return w;
+}
 function atOpen(at){
   if(!at||!at.n)return;
   const b=$('atvB'),k=atKind(at),url=atUrl(at),nm=at.o||at.n;
