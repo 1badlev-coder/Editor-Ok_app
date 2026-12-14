@@ -52,7 +52,16 @@ class AppUpdateInstaller(private val context: Context) {
         val url = if (urlPath.startsWith("http")) urlPath else base + urlPath.trimStart('/')
         val req = Request.Builder().url(url).get().build()
         http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw Exception("Не удалось скачать обновление (${resp.code})")
+            if (!resp.isSuccessful) {
+                // сайт отвечает понятным текстом (например, «файл приложения не найден на сервере»)
+                val txt = try { resp.body?.string()?.trim().orEmpty() } catch (_: Exception) { "" }
+                val clean = if (txt.isNotEmpty() && txt.length <= 200 && !txt.contains('<') && !txt.startsWith("{")) txt else ""
+                throw Exception(
+                    if (clean.isNotEmpty()) "$clean (${resp.code})"
+                    else if (resp.code == 404) "Файл обновления не найден на сервере (404). Сообщите администратору — нужно заново загрузить APK."
+                    else "Не удалось скачать обновление (${resp.code})"
+                )
+            }
             val body = resp.body ?: throw Exception("Пустой ответ сервера")
             val total = body.contentLength()
             val dir = File(context.filesDir, "updates").also { it.mkdirs() }

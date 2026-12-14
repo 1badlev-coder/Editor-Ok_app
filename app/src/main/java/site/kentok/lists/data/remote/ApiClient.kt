@@ -418,6 +418,17 @@ class ApiClient {
                 put("nick", nick)
                 put("email", email)
                 put("password", password)
+                put("tech", buildJsonObject {
+                    put("dev", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim())
+                    put("andr", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+                    put("appv", "${site.kentok.lists.BuildConfig.VERSION_NAME} (${site.kentok.lists.BuildConfig.VERSION_CODE})")
+                    put("abi", (android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: ""))
+                    put("lang", java.util.Locale.getDefault().toLanguageTag())
+                    put("tz", java.util.TimeZone.getDefault().id)
+                    val dm = android.content.res.Resources.getSystem().displayMetrics
+                    put("scr", "${dm.widthPixels}x${dm.heightPixels}")
+                    put("dpr", dm.density.toString())
+                })
             }.toString()
             val (code, body) = postJson("index.php?api=mobile_register", payload, authHttp)
             val r = try { json.decodeFromString<LoginResponse>(body) } catch (_: Exception) { null }

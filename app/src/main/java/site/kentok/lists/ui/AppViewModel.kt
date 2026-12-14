@@ -519,6 +519,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 rememberViewId()
                 return
             }
+            // ПИН-код введён на этом устройстве: подтверждаем его на сервере (mobile_pin) и получаем окно.
+            if (a.session.pinOn && a.session.pinCode.isNotBlank()) {
+                claimByPin()
+                return
+            }
             // Если ПИН-код включён, сервер вернёт 409: активность переходит только после ввода ПИН-кода
             val reclaimed = try {
                 a.api.openView(existing)
@@ -535,7 +540,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
         }
+        if (a.session.pinOn && a.session.pinCode.isNotBlank()) {
+            claimByPin()
+            return
+        }
         val v = a.api.openView()
+        a.session.viewId = v
+        a.api.setViewId(v)
+        rememberViewId()
+    }
+
+    /** Окно через mobile_pin: сервер передаёт активность только после проверки ПИН-кода. */
+    private fun claimByPin() {
+        val v = try {
+            a.api.verifyPin(a.session.pinCode)
+        } catch (e: ApiException) {
+            if (e.code == 401 || e.code == 400) {
+                // ПИН на сайте изменён: локальная копия устарела — следующий ввод проверится на сервере
+                a.session.pinCode = ""
+                throw ApiException(409, "superseded")
+            }
+            throw e
+        }
+        if (v.isBlank()) throw ApiException(409, "superseded")
         a.session.viewId = v
         a.api.setViewId(v)
         rememberViewId()
