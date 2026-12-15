@@ -7,18 +7,18 @@
         <item name="windowSplashScreenAnimationDuration">1000</item>
         <item name="postSplashScreenTheme">@style/Theme.EditorOk</item>
         <item name="android:windowBackground">@drawable/splash_screen</item>
-        <!-- Тёмная шторка + светлые символы (контраст) -->
-        <item name="android:statusBarColor">#0f172a</item>
-        <item name="android:navigationBarColor">#0f172a</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <!-- Шторка по системной теме: здесь светлая (тёмная — в values-night) -->
+        <item name="android:statusBarColor">#f4f5f7</item>
+        <item name="android:navigationBarColor">#f4f5f7</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
     <style name="Theme.EditorOk" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#0f172a</item>
-        <item name="android:navigationBarColor">#0f172a</item>
+        <item name="android:statusBarColor">#f4f5f7</item>
+        <item name="android:navigationBarColor">#f4f5f7</item>
         <item name="android:windowBackground">#f4f5f7</item>
         <item name="android:colorBackground">#f4f5f7</item>
         <item name="android:colorPrimary">#2563eb</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

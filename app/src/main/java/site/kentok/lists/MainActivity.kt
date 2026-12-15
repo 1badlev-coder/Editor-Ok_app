@@ -141,6 +141,34 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    /** Цвет «шторки» (статус-бар и нижняя панель) — по системной теме: светлая / тёмная. */
+    private fun applySystemBars() {
+        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val col = android.graphics.Color.parseColor(if (night) "#0F172A" else "#F4F5F7")
+        window.statusBarColor = col
+        window.navigationBarColor = col
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !night
+            isAppearanceLightNavigationBars = !night
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applySystemBars()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Админам — push о заходах на демо-страницу (опрос сайта раз в ~15 минут)
+        val admin = (application as? EditorOkApp)?.session?.role == "admin"
+        try {
+            site.kentok.lists.push.DemoPush.sync(this, admin)
+            if (admin) site.kentok.lists.push.DemoPush.askPermission(this)
+        } catch (_: Exception) {}
+    }
+
     override fun onDestroy() {
         site.kentok.lists.util.FileSaveHub.handler = null
         super.onDestroy()
@@ -155,13 +183,7 @@ class MainActivity : ComponentActivity() {
         splash.setKeepOnScreenCondition { keepSystemSplash.get() }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Тёмная статус-шторка, светлые иконки/время (контраст на телефоне)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
-        window.statusBarColor = android.graphics.Color.parseColor("#0F172A")
-        window.navigationBarColor = android.graphics.Color.parseColor("#0F172A")
+        applySystemBars()
         setContent {
             var showAnimSplash by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) { keepSystemSplash.set(false) }

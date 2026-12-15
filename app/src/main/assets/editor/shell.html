@@ -397,6 +397,14 @@ body.nocx .cxbtn{display:none}
 .dv button{grid-column:2;grid-row:1 / span 3}
 #dvEmpty{color:#64748b;padding:12px 0}
 </style>
+<style id="demoCss">/* fix68 */
+body.dmode #bMenu,body.dmode #tabs,body.dmode #bLink,body.dmode #bCode,body.dmode #menu,body.dmode .pshare,body.dmode .pfolder,body.dmode .popen,body.dmode #pinask,body.dmode #sync,body.dmode #fOut,body.dmode #fAcc{display:none!important}
+body.dmode #gEd{flex-wrap:wrap}
+#demoov .sheet{max-width:440px}
+.dvb{display:block;width:100%;text-align:left;font:inherit;font-weight:600;padding:12px 14px;margin:8px 0;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#1f2937;cursor:pointer}
+.dvb small{display:block;font-weight:400;color:#64748b;font-size:12px;margin-top:2px}
+.dvb.p{background:#2563eb;border-color:#2563eb;color:#fff}.dvb.p small{color:#dbeafe}
+</style>
 <style id="guideEditCss">
 body.gmode #bMenu,body.gmode #tabs,body.gmode #bLink,body.gmode #bImg,body.gmode #bCode,body.gmode #bFont,body.gmode #bSize,body.gmode #bColor,body.gmode #menu,body.gmode .pshare,body.gmode .pfolder,body.gmode .popen,body.gmode #pinask,body.gmode #sync{display:none!important}
 body.gmode .ptitle{pointer-events:none;font-weight:700}
@@ -468,6 +476,16 @@ body.gmode .ptitle{pointer-events:none;font-weight:700}
     <button type="button" class="appdl" id="appDl" title="Скачать приложение">__APP_ICON_HTML__</button>
   </div>
 </footer>
+<div class="ov" id="demoov" hidden>
+  <div class="sheet">
+    <div class="sh"><b>Сохранить</b><button type="button" id="dvX" data-ic="x"></button></div>
+    <button type="button" class="dvb p" id="dvAuth">Авторизоваться<small>Сохранять файлы на сайте и делиться ими с другими</small></button>
+    <button type="button" class="dvb" id="dvCopy">Копировать весь текст<small>В буфер обмена</small></button>
+    <button type="button" class="dvb" id="dvDocx">Сохранить в Word<small>Файл .docx</small></button>
+    <button type="button" class="dvb" id="dvTxt">Сохранить как текст<small>Файл .txt</small></button>
+    <button type="button" class="dvb" id="dvEdok">Сохранить в файл приложения<small>Файл .edOk — откроется в Editor-Ok на этом или другом устройстве</small></button>
+  </div>
+</div>
 <div class="ov" id="hintov" hidden>
   <div class="sheet">
     <div class="sh"><b>Подсказки</b><button type="button" id="hintX" data-ic="x"></button></div>
@@ -675,6 +693,7 @@ Ctrl+S — сохранить
 <script>
 const VIEW=__VIEW_JSON__;
 const GUIDE_MODE=__GUIDE_MODE__,GUIDE_DOC=__GUIDE_JSON__;/*fix60*/
+const DEMO=!!(GUIDE_MODE&&GUIDE_DOC&&GUIDE_DOC.demo);/*fix68: демо-редактор без регистрации*/
 const LANG=__LANG_JSON__;
 const ME=__ME_JSON__;
 try{localStorage.setItem('lists_lang',LANG);document.cookie='lists_lang='+encodeURIComponent(LANG)+';path=/;max-age=34560000'}catch(e){}
@@ -695,7 +714,7 @@ function t(k){return (L&&L[k])||(I18N.ru[k])||k}
 const _fetch=window.fetch.bind(window);
 window.fetch=(u,o)=>{o=o||{};o.headers=Object.assign({'X-View':VIEW},o.headers||{});if(typeof u==='string'&&u.indexOf('api=')>=0)u+='&v='+encodeURIComponent(VIEW);return _fetch(u,o)};
 const $=id=>document.getElementById(id);
-try{history.replaceState(null,'','index.php')}catch(e){}
+try{if(!DEMO)history.replaceState(null,'','index.php')}catch(e){}/*fix68*/
 // чистка кэша страницы при входе
 (async()=>{try{
   if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}
@@ -818,6 +837,7 @@ function flash(m){$('st').textContent=m;clearTimeout(flashT);flashT=setTimeout((
 function setDirty(v){
   if(v&&!canEditDoc(S)){updTab();return}
   dirty=v;if(v)chg++;
+  if(v&&DEMO)demoSched();/*fix68*/
   $('svT').textContent=v?'не сохранено':'сохранено';
   ['bSave','mSave'].forEach(id=>$(id).classList.toggle('saved',!v));
   updTab();
@@ -1574,7 +1594,7 @@ function renderItemsInto(box, docId, active, focusPos){
     ed.addEventListener('copy',cp);ed.addEventListener('cut',cp);
     ed.onpaste=e=>{
       const pf=[...((e.clipboardData&&e.clipboardData.files)||[])].find(f=>f.type==='image/gif'||/^video\/(mp4|webm|quicktime)$/.test(f.type));/*fix66*/
-      if(pf&&canEditDoc(S)){e.preventDefault();atTarget={st:S,it:it};atOnPick({target:{files:[pf],value:''}});return}
+      if(pf&&canEditDoc(S)&&!DEMO){e.preventDefault();atTarget={st:S,it:it};atOnPick({target:{files:[pf],value:''}});return}
       e.preventDefault();const txt=(e.clipboardData||window.clipboardData).getData('text/plain');
       let ct=null;try{ct=JSON.parse(LS('lists_clipt')||'null')}catch(x){}
       if(ct&&ct.p===txt&&ct.h)document.execCommand('insertHTML',false,ct.h);else document.execCommand('insertText',false,txt);
@@ -2090,6 +2110,7 @@ async function handleSaveBlock(st,res){
   return true;
 }
 async function save(){
+  if(DEMO){demoSaveDlg();return}/*fix68*/
   if(!S.id||!needEditor())return;
   if(!canEditDoc(S))return flash(S.openedBy?'Документ открыт у другого пользователя':'Сохранение не разрешено');
   const t=titleEl();S.title=(t&&t.value)||S.title||'Без названия';
@@ -2725,7 +2746,7 @@ function imgDlg(){
   $('imgov').hidden=false;
 }
 const imgClose=()=>{$('imgov').hidden=true;imgRow=-1};
-$('bImg').onclick=imgDlg;
+$('bImg').onclick=()=>{if(DEMO)return demoAuth('Фото и изображения в строках');imgDlg()};/*fix68*/
 $('iPick').onclick=()=>$('file').click();
 $('iClose').onclick=$('iCancel').onclick=imgClose;
 $('imgov').onclick=e=>{if(e.target===$('imgov'))imgClose()};
@@ -3235,6 +3256,7 @@ $('mFSave').onclick=async()=>{
   if(r.miss)alert('Не удалось включить в файл вложения: '+r.miss+' шт.');
 };
 async function edokImport(file){
+  if(DEMO)return demoImport(file);/*fix68*/
   if(!/\.edok$/i.test(file.name))return alert('Выберите файл с расширением .edOk');
   let j;try{j=JSON.parse(await file.text())}catch(e){return alert('Файл повреждён: не удалось прочитать данные')}
   if(!j||j.format!=='edOk'||!j.doc||!Array.isArray(j.doc.items))return alert('Это не файл документа Editor-Ok (.edOk)');
@@ -3824,6 +3846,7 @@ function atChip(it){
 }
 function atCtxItems(box,i){
   atCtxT=Date.now();
+  if(DEMO){const ab=el('button','','Фото, GIF, видео и файлы — после входа…');ab.type='button';ab.onclick=()=>{ctxClose();demoAuth('Фото, GIF, видео и файлы')};box.append(ab);return}/*fix68*/
   const st=S,it=st.items[i];if(!it||!canEditDoc(st))return;
   if(window.EditorBridge){/*fix51: в приложении — два пункта: фото (тот же выбор, что у кнопки «Изображение») и любой файл*/
     const ph=el('button','',it.at?'Заменить фото…':'Добавить фото…');ph.type='button';
@@ -4125,12 +4148,108 @@ async function classicLoad(a){
 }
 /* fix60: режим правки страницы «Инструкция» (index.php?guide=edit, только admin) */
 function guideApi(a,body,q){
+  if(DEMO)return Promise.resolve((a==='list'||a==='cats')?[]:{ok:true});/*fix68*/
   if(a==='guide_save'){
     return fetch('index.php?guide=save',{method:'POST',body:JSON.stringify({items:(body&&body.items)||[]})})
       .then(r=>r.json()).catch(()=>({error:'net'}));
   }
   if(a==='list'||a==='cats')return Promise.resolve([]);
   return Promise.resolve({ok:true});
+}
+/* fix68: демо-редактор без регистрации — данные только на этом устройстве (в браузере) */
+const DKEY='eo_demo_v1';let demoT=null;
+function demoRead(){try{const j=JSON.parse(localStorage.getItem(DKEY)||'null');return(j&&Array.isArray(j.items))?j:null}catch(e){return null}}
+function demoStore(){
+  clearTimeout(demoT);demoT=null;
+  if(!S||S.id!=='demo')return;
+  try{
+    const t=titleEl(),title=(t&&t.value)||S.title||'Новый документ';S.title=title;
+    localStorage.setItem(DKEY,JSON.stringify({title:title,grid:S.grid||'',items:S.items,saved:Date.now()}));
+    if(dirty)setDirty(false);
+  }catch(e){flash('Не удалось сохранить в память браузера (нет места или запрещено)')}
+}
+function demoSched(){clearTimeout(demoT);demoT=setTimeout(demoStore,500)}
+function demoApply(d){
+  S=docState({id:'demo',title:d.title||'Новый документ',rev:0,canEdit:true,isOwner:true,access:'owner',grid:d.grid||'',items:d.items});
+  cur=0;H=[];R=[];dirty=false;ORDER=['demo'];OPEN.demo={S,H,R,dirty,cur};PANES=['demo'];
+  show();fixTop();
+}
+function demoAuth(why){
+  if(why&&!confirm(why+' доступны после входа в аккаунт. Перейти на страницу входа?\nТекст сохранён на этом устройстве, вернуться в редактор можно кнопкой на странице входа.'))return;
+  demoStore();leaving=true;location.href='index.php?back=demo';
+}
+function demoSaveDlg(){demoStore();$('demoov').hidden=false}
+async function demoDocx(){
+  const tt=titleEl();if(tt)S.title=tt.value;flash('Готовим файл Word…');
+  try{
+    const r=await fetch('index.php?demo=docx',{method:'POST',body:JSON.stringify({title:S.title||'Без названия',items:S.items,nums:numbers()})});
+    if(!r.ok)return alert('Не удалось создать файл Word');
+    const b=await r.blob(),a=document.createElement('a');
+    a.href=URL.createObjectURL(b);a.download=((S.title||'document').replace(/[\\/:*?"<>|]+/g,'_').trim()||'document')+'.docx';
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);flash('Файл Word сохранён');
+  }catch(e){alert('Нет связи с сервером')}
+}
+async function demoImport(file){
+  if(!/\.edok$/i.test(file.name))return alert('Выберите файл с расширением .edOk');
+  let j;try{j=JSON.parse(await file.text())}catch(e){return alert('Файл повреждён: не удалось прочитать данные')}
+  if(!j||j.format!=='edOk'||!j.doc||!Array.isArray(j.doc.items))return alert('Это не файл документа Editor-Ok (.edOk)');
+  if(S.items.some(it=>plain(it.t).trim())&&!confirm('Заменить текущий текст содержимым файла?'))return;
+  let drop=0;
+  const items=j.doc.items.map(o=>{const c=Object.assign({},o);if(c.img||c.at)drop++;delete c.img;delete c.at;return c});
+  demoApply({title:j.doc.title,grid:j.doc.grid,items:items});demoStore();flash('Файл открыт');
+  if(drop)alert('Фото и вложения из файла в демо-режиме не загружаются (строк: '+drop+'). Войдите в аккаунт, чтобы работать с ними.');
+}
+function demoTech(){
+  const d={};
+  function s(k,v){try{if(v!==undefined&&v!==null&&v!=='')d[k]=String(v).slice(0,200)}catch(e){}}
+  try{
+    const n=navigator,sc=screen;
+    s('tz',Intl.DateTimeFormat().resolvedOptions().timeZone);s('tzo',new Date().getTimezoneOffset());s('lt',new Date().toString());
+    s('lang',n.language);s('langs',(n.languages||[]).join(','));s('scr',sc.width+'x'+sc.height);s('avail',sc.availWidth+'x'+sc.availHeight);s('win',innerWidth+'x'+innerHeight);
+    s('dpr',window.devicePixelRatio);s('cd',sc.colorDepth);s('plat',n.platform);s('cores',n.hardwareConcurrency);s('mem',n.deviceMemory);s('touch',n.maxTouchPoints);
+    s('ck',n.cookieEnabled);s('dnt',n.doNotTrack);s('wd',n.webdriver);s('vendor',n.vendor);s('ref',document.referrer);s('url',location.href);
+    const c=n.connection||n.mozConnection;if(c)s('net',[c.effectiveType,c.downlink?c.downlink+' Мбит/с':'',c.rtt?c.rtt+' мс':'',c.saveData?'экономия трафика':''].filter(Boolean).join(', '));
+    s('theme',matchMedia('(prefers-color-scheme: dark)').matches?'тёмная':'светлая');s('pwa',matchMedia('(display-mode: standalone)').matches?'да':'нет');
+    try{const cv=document.createElement('canvas'),g=cv.getContext('webgl')||cv.getContext('experimental-webgl');if(g){const e=g.getExtension('WEBGL_debug_renderer_info');if(e)s('gpu',g.getParameter(e.UNMASKED_RENDERER_WEBGL))}}catch(e){}
+  }catch(e){}
+  return d;
+}
+function demoBeacon(){
+  try{if(sessionStorage.getItem('eo_demo_v'))return;sessionStorage.setItem('eo_demo_v','1')}catch(e){}
+  try{const fd=new FormData();fd.append('tech',JSON.stringify(demoTech()));fetch('index.php?demo=visit',{method:'POST',body:fd,keepalive:true}).catch(()=>{})}catch(e){}
+}
+function demoBoot(){
+  document.body.classList.add('dmode');
+  ME.nick='Гость';const fn=$('fNick');fn.textContent='Гость — войти';fn.style.cursor='pointer';fn.onclick=()=>demoAuth();
+  $('top').inert=false;document.querySelector('main').inert=false;
+  demoApply(demoRead()||{title:'Новый документ',items:[{}]});
+  const g=$('gEd');g.hidden=false;
+  g.innerHTML='<b class="gtag">Демо: текст хранится только на этом устройстве</b><button id="dOpen" class="gbtn" type="button">Открыть .edOk</button><button id="dSave" class="gbtn p" type="button">Сохранить…</button><button id="dLogin" class="gbtn" type="button">Войти</button>';
+  $('dSave').onclick=demoSaveDlg;$('dLogin').onclick=()=>demoAuth();
+  $('dOpen').onclick=()=>{const i=$('fFile');i.value='';i.click()};
+  $('dvAuth').onclick=()=>{$('demoov').hidden=true;demoAuth()};
+  $('dvCopy').onclick=()=>{$('demoov').hidden=true;$('mCopy').click()};
+  $('dvDocx').onclick=()=>{$('demoov').hidden=true;demoDocx()};
+  $('dvTxt').onclick=()=>{$('demoov').hidden=true;$('mTxt').click()};
+  $('dvEdok').onclick=()=>{$('demoov').hidden=true;$('mFSave').click()};
+  $('dvX').onclick=()=>{$('demoov').hidden=true};
+  $('demoov').onclick=e=>{if(e.target===$('demoov'))$('demoov').hidden=true};
+  addEventListener('pagehide',demoStore);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)demoStore()});
+  demoBeacon();
+}
+async function demoDraftOffer(){/* после входа предлагаем сохранить текст из демо-редактора в аккаунт */
+  if(GUIDE_MODE||!(ME&&ME.id>0))return;
+  let d=null;try{d=JSON.parse(localStorage.getItem(DKEY)||'null')}catch(e){}
+  if(!d||!Array.isArray(d.items))return;
+  if(!d.items.some(it=>plain(it.t||'').trim())){try{localStorage.removeItem(DKEY)}catch(e){}return}
+  const ok=confirm('На этом устройстве есть текст из демо-редактора. Сохранить его в ваш аккаунт как новый документ?');
+  try{localStorage.removeItem(DKEY)}catch(e){}
+  if(!ok)return;
+  const items=d.items.map(o=>{const c=Object.assign({},o);delete c.img;delete c.at;return c});
+  const r=await api('docimport',{doc:{title:d.title||'Демо-документ',catName:'',grid:d.grid||'',updated:0,items:items},files:{}});
+  if(!r||r.error)return alert('Не удалось сохранить документ в аккаунт');
+  flash('Документ сохранён в аккаунт');await openById(r.id);
 }
 function guideBoot(){
   document.body.classList.add('gmode');
@@ -4150,7 +4269,8 @@ async function guideExit(withSave){
   location.href='index.php?p=admin';
 }
 (async()=>{
-  if(GUIDE_MODE){guideBoot();return}/*fix60*/
+  if(GUIDE_MODE){if(DEMO)demoBoot();else guideBoot();return}/*fix60*/
+  setTimeout(demoDraftOffer,5000);/*fix68*/
   syncT0=Date.now();
   BG.n++;
   let drawn=false;
@@ -4187,7 +4307,7 @@ async function guideExit(withSave){
     BG.n--;syncHide();refreshBadges();
   }
 })();
-$('gSX').onclick=()=>guideExit(true);$('gEX').onclick=()=>guideExit(false);/*fix60*/
+if($('gSX'))$('gSX').onclick=()=>guideExit(true);if($('gEX'))$('gEX').onclick=()=>guideExit(false);/*fix60,fix68*/
 addEventListener('online',()=>{NETDOWN=false;bgRun()});
 addEventListener('offline',()=>{NETDOWN=true;refreshBadges()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)bgRun()});
