@@ -38,6 +38,8 @@ data class ConflictState(val doc: Document, val serverRev: Int)
 
 data class UiState(
     val screen: AppScreen = AppScreen.LOGIN,
+    /** со страницы демо-редактора перешли на вход: показываем «Вернуться в редактор» */
+    val demoBack: Boolean = false,
     val nick: String = "",
     val docs: List<Document> = emptyList(),
     val cats: List<Category> = emptyList(),
@@ -661,6 +663,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val prefer = docs.firstOrNull { it.id == last }
             ?: docs.maxByOrNull { it.updated }
         if (prefer != null) openDoc(prefer.id)
+    }
+
+    fun openDemo() {
+        _ui.value = _ui.value.copy(screen = AppScreen.DEMO, demoBack = false, message = null, info = null, loading = false)
+    }
+
+    fun demoToLogin() {
+        _ui.value = _ui.value.copy(screen = AppScreen.LOGIN, demoBack = true, message = null, info = null, loading = false)
+    }
+
+    fun backToDemo() {
+        _ui.value = _ui.value.copy(screen = AppScreen.DEMO, message = null, info = null, loading = false)
+    }
+
+    fun clearDemoBack() {
+        if (_ui.value.demoBack) _ui.value = _ui.value.copy(demoBack = false)
     }
 
     fun openRegister() {

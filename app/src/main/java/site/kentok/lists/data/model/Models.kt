@@ -194,6 +194,6 @@ data class RecoverResponse(
 enum class ConflictChoice { REPLACE, RENAME, CANCEL }
 
 /** Главный рабочий экран после входа — как на сайте (редактор). */
-enum class AppScreen { LOGIN, REGISTER, RECOVER, PIN, WORK }
+enum class AppScreen { LOGIN, REGISTER, RECOVER, PIN, WORK, DEMO }
 
 enum class WorkPanel { EDITOR, BOARD, GUIDE }

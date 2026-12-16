@@ -45,7 +45,9 @@ fun LoginScreen(
     offline: Boolean,
     onLogin: (String, String) -> Unit,
     onRegister: () -> Unit,
-    onRecover: () -> Unit
+    onRecover: () -> Unit,
+    onDemo: () -> Unit = {},
+    showBackToDemo: Boolean = false
 ) {
     var login by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -157,6 +159,13 @@ fun LoginScreen(
                     enabled = login.isNotBlank() && password.isNotBlank(),
                     modifier = Modifier.padding(top = 10.dp)
                 )
+            }
+            androidx.compose.material3.OutlinedButton(
+                onClick = onDemo,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(if (showBackToDemo) "← Вернуться в редактор" else "Войти без регистрации", fontWeight = FontWeight.SemiBold)
             }
         }
     }

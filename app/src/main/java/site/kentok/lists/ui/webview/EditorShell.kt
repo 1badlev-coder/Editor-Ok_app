@@ -68,14 +68,14 @@ object EditorShell {
         return u.contains("index.php") && (u.contains("app=1") || u.contains("v=") || u.contains("e="))
     }
 
-    fun documentResponse(context: Context, session: SessionStore, viewId: String): WebResourceResponse? {
+    fun documentResponse(context: Context, session: SessionStore, viewId: String, demo: Boolean = false): WebResourceResponse? {
         return try {
             val tpl = context.assets.open(ASSET_SHELL).bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
             val me = JSONObject()
-                .put("id", session.userId)
-                .put("nick", session.nick)
-                .put("email", session.email)
-                .put("role", session.role.ifBlank { "user" })
+                .put("id", if (demo) 0 else session.userId)
+                .put("nick", if (demo) "Гость" else session.nick)
+                .put("email", if (demo) "" else session.email)
+                .put("role", if (demo) "guest" else session.role.ifBlank { "user" })
                 .put("pinOn", session.pinOn)
                 .put("pinAsk", false)
             val html = tpl
@@ -88,8 +88,8 @@ object EditorShell {
                 .replace("__APP_VER_HTML__", "v" + BuildConfig.VERSION_NAME)
                 .replace("__VIEW_JSON__", JSONObject.quote(viewId))
                 .replace("__ME_JSON__", me.toString())
-                .replace("__GUIDE_MODE__", "false")
-                .replace("__GUIDE_JSON__", "null")
+                .replace("__GUIDE_MODE__", if (demo) "true" else "false")
+                .replace("__GUIDE_JSON__", if (demo) "{\"demo\":true,\"items\":[],\"rev\":0}" else "null")
                 .replace("__FOLDER_SVG_JSON__", JSONObject.quote(FOLDER_SVG))
                 .replace("__SHARE_SVG_JSON__", JSONObject.quote(shareIconHtml(context)))
             val bytes = html.toByteArray(StandardCharsets.UTF_8)

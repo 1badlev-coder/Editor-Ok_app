@@ -216,6 +216,8 @@ class MainActivity : ComponentActivity() {
                     state.bgSyncLabel ?: loadLabel ?: state.loadingLabel ?: "Загрузка…"
                 val overlayStartedAt = state.loadStartedAtMs
 
+                LaunchedEffect(state.screen) { if (state.screen == AppScreen.WORK) vm.clearDemoBack() }
+
                 LaunchedEffect(state.message) {
                     val m = state.message ?: return@LaunchedEffect
                     if (state.screen == AppScreen.LOGIN ||
@@ -286,7 +288,9 @@ class MainActivity : ComponentActivity() {
                                     offline = !online,
                                     onLogin = vm::login,
                                     onRegister = vm::openRegister,
-                                    onRecover = vm::openRecover
+                                    onRecover = vm::openRecover,
+                                    onDemo = if (state.demoBack) vm::backToDemo else vm::openDemo,
+                                    showBackToDemo = state.demoBack
                                 )
                                 AppScreen.REGISTER -> RegisterScreen(
                                     loading = state.loading,
@@ -309,6 +313,16 @@ class MainActivity : ComponentActivity() {
                                     expectedPinLength = (application as? EditorOkApp)?.session?.pinCode?.length ?: 0,
                                     onSubmit = vm::submitPin,
                                     onLogout = vm::logout
+                                )
+                                AppScreen.DEMO -> EditorWebView(
+                                    viewId = "",
+                                    sessionEpoch = 0,
+                                    online = online,
+                                    preferCachedShell = true,
+                                    cookies = emptyList(),
+                                    onKicked = {},
+                                    onLogout = vm::demoToLogin,
+                                    demo = true
                                 )
                                 AppScreen.WORK -> {
                                     if (editorReady) {
@@ -355,14 +369,15 @@ class MainActivity : ComponentActivity() {
                         onDismissRequest = { vm.resolveConflict(ConflictChoice.CANCEL) },
                         title = { Text(stringResource(R.string.conflict_title)) },
                         text = { Text(stringResource(R.string.conflict_message)) },
+                        // по умолчанию (основная кнопка) — сохранить под другим именем
                         confirmButton = {
-                            TextButton(onClick = { vm.resolveConflict(ConflictChoice.REPLACE) }) {
-                                Text(stringResource(R.string.conflict_replace))
+                            TextButton(onClick = { vm.resolveConflict(ConflictChoice.RENAME) }) {
+                                Text(stringResource(R.string.conflict_rename), fontWeight = FontWeight.Bold)
                             }
                         },
                         dismissButton = {
-                            TextButton(onClick = { vm.resolveConflict(ConflictChoice.RENAME) }) {
-                                Text(stringResource(R.string.conflict_rename))
+                            TextButton(onClick = { vm.resolveConflict(ConflictChoice.REPLACE) }) {
+                                Text(stringResource(R.string.conflict_replace))
                             }
                         }
                     )

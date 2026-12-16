@@ -398,7 +398,9 @@ body.nocx .cxbtn{display:none}
 #dvEmpty{color:#64748b;padding:12px 0}
 </style>
 <style id="demoCss">/* fix68 */
-body.dmode #bMenu,body.dmode #tabs,body.dmode #bLink,body.dmode #bCode,body.dmode #menu,body.dmode .pshare,body.dmode .pfolder,body.dmode .popen,body.dmode #pinask,body.dmode #sync,body.dmode #fOut,body.dmode #fAcc{display:none!important}
+body.dmode #pinask,body.dmode #sync{display:none!important}
+.dlock{outline:1px solid #dc2626!important;outline-offset:-1px}
+#menu .dlock{outline-offset:-2px}
 body.dmode #gEd{flex-wrap:wrap}
 #demoov .sheet{max-width:440px}
 .dvb{display:block;width:100%;text-align:left;font:inherit;font-weight:600;padding:12px 14px;margin:8px 0;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#1f2937;cursor:pointer}
@@ -1986,9 +1988,10 @@ function saveDoc(st){
 function docLockTouch(id){if(id)api('doc_ping',{id}).catch(()=>{})}
 function docLockRelease(id){if(id){try{navigator.sendBeacon('?api=doc_unlock',new Blob([JSON.stringify({id})],{type:'text/plain'}))}catch(e){api('doc_unlock',{id})}}}
 let lockResolve=null;
-function showLockDialog(msg,title){
+function showLockDialog(msg,title,repl){
   return new Promise(resolve=>{
     lockResolve=resolve;
+    $('lockSkip').textContent=repl?'Заменить версией с сервера':'Продолжить без сохранения';/*fix69*/
     $('lockTitle').textContent=title||'Документ занят';
     $('lockMsg').textContent=msg||'Документ открыт у другого пользователя.';
     $('lockov').hidden=false;
@@ -2095,15 +2098,16 @@ async function handleSaveBlock(st,res){
   const nick=st.openedBy&&st.openedBy.nick?st.openedBy.nick:'другой пользователь';
   const msg=res==='opened'
     ?('Документ сейчас открыт у «'+nick+'». Сохранить под новым именем или продолжить без сохранения?')
-    :('Документ изменён в другом окне. Сохранить ваши правки отдельным документом или продолжить без сохранения?');
+    :('Документ на сервере изменился. Сохранить ваши правки под новым именем (по умолчанию) или заменить их более новой версией с сервера?');
   const title=res==='opened'?'Документ открыт у другого':'Конфликт версий';
-  const choice=await showLockDialog(msg,title);
+  const choice=await showLockDialog(msg,title,res==='conflict');
   if(choice==='copy'){
     conflictNotes.length=0;
     if(await conflictCopy(st)){if(conflictNotes.length)alert(conflictNotes.join('\n'));return true}
     alert('Не удалось сохранить копию.');
   }
   // continue without save — drop dirty
+  if(res==='conflict'&&choice!=='copy'){try{await reloadDoc(st.id)}catch(e){}return true}/*fix69: заменить версией с сервера*/
   if(st.id===S.id){dirty=false;setDirty(false)}
   else if(OPEN[st.id])OPEN[st.id].dirty=false;
   fillTabs();layoutPanes();
@@ -2136,7 +2140,7 @@ async function showDocs(mode,cb){
   dMode=mode||'open';dCb=cb||null;
   if(dMode==='open'&&!needEditor())return;
   const [l,cats]=await Promise.all([api('list'),api('cats')]);
-  const a=Array.isArray(l)?l:[],cs=Array.isArray(cats)?cats:[];CATS=cs;
+  const a=Array.isArray(l)?l:(Array.isArray(BGLIST)?BGLIST:[]),cs=Array.isArray(cats)?cats:(Array.isArray(CATS)?CATS:[]);CATS=cs;/*fix69: офлайн — список из памяти устройства*/
   const box=$('dl');box.textContent='';
   $('dh').textContent=dMode==='link'?'Выберите документ для ссылки':'Сохранённые документы';
   $('bCat').hidden=dMode==='link';
@@ -2913,6 +2917,10 @@ async function saveAllDirty(applyCode,onProg){
 let syncT0=Date.now();
 const BG={n:0};/*fix57: активные фоновые задачи; пока они идут, окно не скрывается чужими вызовами*/
 const OFFP='lists_off_',HELD=new Set(),SYNCING=new Set();
+/* fix69: процент синхронизации конкретного документа (приблизительный: плавно растёт до ответа сервера, потом 100%) */
+const SYNCP={},SYNCTM={};
+function pctStart(id){SYNCP[id]=0;clearInterval(SYNCTM[id]);SYNCTM[id]=setInterval(()=>{SYNCP[id]=Math.min(92,(SYNCP[id]||0)+(92-(SYNCP[id]||0))*0.2+1);try{refreshBadges()}catch(e){}},250)}
+function pctEnd(id){clearInterval(SYNCTM[id]);delete SYNCTM[id];SYNCP[id]=100;try{refreshBadges()}catch(e){}setTimeout(()=>{delete SYNCP[id];try{refreshBadges()}catch(e){}},700)}
 let LOCKS_READY=false,NETDOWN=false,BGLIST=[],bgBusy=false;
 let OFFMETA=(function(){try{return JSON.parse(localStorage.getItem('lists_off_meta')||'{}')||{}}catch(e){return {}}})();
 function syncShow(t,p){
@@ -3999,7 +4007,7 @@ function visibleIds(){const v=PANES.filter(id=>OPEN[id]||id===S.id);if(S.id&&!v.
 function docSyncInfo(p){
   const o=(p.id===S.id)?{dirty}:OPEN[p.id];
   if(o&&o.dirty)return {k:'dirty',t:'не сохранено'};
-  if(SYNCING.has(p.id))return {k:'sync',t:'синхронизация…'};
+  if(SYNCING.has(p.id))return {k:'sync',t:'синхронизация '+Math.round(SYNCP[p.id]||0)+'%'};/*fix69*/
   const m=OFFMETA[p.id];
   if(!m)return {k:'none',t:NETDOWN?'нет офлайн-копии':'не загружен'};
   if(NETDOWN)return {k:'off',t:'офлайн-копия'};
@@ -4017,7 +4025,7 @@ function refreshAcl(id){
 }
 // ---- блокировка: «открыт в редакторе» — только документы в видимых панелях ----
 async function lockAcquire(id){
-  SYNCING.add(id);
+  SYNCING.add(id);pctStart(id);
   try{
     const d=await api('load',null,'&id='+encodeURIComponent(id)+'&open=1');
     const o=liveOf(id);if(!o||!o.S||!HELD.has(id))return;
@@ -4035,7 +4043,7 @@ async function lockAcquire(id){
       if(!o.dirty){o.S.rev=d.rev||o.S.rev;o.S.updated=d.updated||o.S.updated}
       refreshAcl(id);
     }
-  }finally{SYNCING.delete(id);refreshBadges()}
+  }finally{SYNCING.delete(id);pctEnd(id);refreshBadges()}
 }
 async function lockRelease(id){
   const o=liveOf(id);
@@ -4070,10 +4078,10 @@ async function bgFetchWork(l,p0,p1){
   if(!work.length)return;
   syncT0=Date.now();
   for(let i=0;i<work.length;i++){
-    const id=work[i];SYNCING.add(id);refreshBadges();
+    const id=work[i];SYNCING.add(id);pctStart(id);refreshBadges();
     syncShow('Документы: '+(i+1)+' из '+work.length,Math.round(p0+(p1-p0)*i/work.length));
     const d=await api('load',null,'&id='+encodeURIComponent(id));   // без open=1: замок не ставится
-    SYNCING.delete(id);
+    SYNCING.delete(id);pctEnd(id);
     if(!d||d.error){if(d&&d.error==='net'){NETDOWN=true;break}continue}
     const o=OPEN[id];
     if(o&&!o.dirty&&!visibleIds().includes(id))OPEN[id]={S:hiddenState(d),H:[],R:[],dirty:false,cur:0};
@@ -4081,16 +4089,29 @@ async function bgFetchWork(l,p0,p1){
   syncShow('Готово',p1);await sleep57(350);
   try{fillTabs()}catch(e){}
 }
+/* fix69: правки на устройстве (например, офлайн), а на сервере версия новее — предлагаем сохранить под новым именем или заменить версией сервера */
+const CASKED={};
+async function askDirtyConflicts(l){
+  for(const p of l){
+    const o=(p.id===S.id)?{S,dirty}:OPEN[p.id];
+    if(!o||!o.dirty||!o.S||!canEditDoc(o.S))continue;
+    const newer=(p.rev!=null&&o.S.rev!=null)?(p.rev>o.S.rev):((p.updated||0)>(o.S.updated||0));
+    if(!newer||CASKED[p.id]===(p.rev||p.updated))continue;
+    CASKED[p.id]=p.rev||p.updated;
+    await handleSaveBlock(o.S,'conflict');
+  }
+}
 async function bgRun(){
   if(bgBusy||!LOCKS_READY||leaving||savingAll)return;
   if(!isOnlineNow()){NETDOWN=true;refreshBadges();return}
-  bgBusy=true;BG.n++;
+  bgBusy=true;BG.n++;/*fix69*/
   try{
     const l=await api('list');
     if(!Array.isArray(l)){if(l&&l.error==='net')NETDOWN=true;return}
     const wasDown=NETDOWN;NETDOWN=false;BGLIST=l;
     if(wasDown){const cats=await api('cats');if(Array.isArray(cats))CATS=cats;await lockReconcile()}
     await bgFetchWork(l,0,100);
+    await askDirtyConflicts(l);
   }catch(e){}
   finally{BG.n--;bgBusy=false;syncHide();refreshBadges()}
 }
@@ -4133,7 +4154,9 @@ async function classicLoad(a){
   for(let i=0;i<all.length;i++){
     const id=all[i];
     syncShow('Документ '+(i+1)+' из '+all.length+'…',30+Math.round(30*(i+1)/Math.max(1,all.length)));
+    SYNCING.add(id);pctStart(id);
     const d=await api('load',null,'&id='+encodeURIComponent(id)+(vis.has(id)?'&open=1':''));   // замок — только у документов в редакторе
+    SYNCING.delete(id);pctEnd(id);
     if(d&&!d.error){ORDER.push(d.id);OPEN[d.id]={S:vis.has(id)?docState(d):hiddenState(d),H:[],R:[],dirty:false,cur:0}}
   }
   if(actId&&OPEN[actId]){
@@ -4174,9 +4197,10 @@ function demoApply(d){
   cur=0;H=[];R=[];dirty=false;ORDER=['demo'];OPEN.demo={S,H,R,dirty,cur};PANES=['demo'];
   show();fixTop();
 }
-function demoAuth(why){
-  if(why&&!confirm(why+' доступны после входа в аккаунт. Перейти на страницу входа?\nТекст сохранён на этом устройстве, вернуться в редактор можно кнопкой на странице входа.'))return;
-  demoStore();leaving=true;location.href='index.php?back=demo';
+function demoAuth(why){/*fix69: сразу на страницу входа (в приложении — на экран входа)*/
+  demoStore();
+  try{if(window.EditorBridge&&typeof EditorBridge.onLogout==='function'){EditorBridge.onLogout();return}}catch(e){}
+  leaving=true;location.href='index.php?back=demo';
 }
 function demoSaveDlg(){demoStore();$('demoov').hidden=false}
 async function demoDocx(){
@@ -4234,9 +4258,32 @@ function demoBoot(){
   $('dvEdok').onclick=()=>{$('demoov').hidden=true;$('mFSave').click()};
   $('dvX').onclick=()=>{$('demoov').hidden=true};
   $('demoov').onclick=e=>{if(e.target===$('demoov'))$('demoov').hidden=true};
+  /* fix69: все элементы управления на месте; функции, требующие входа, обведены тонкой красной линией и ведут на страницу входа */
+  const DLOCK='#bLink,#bImg,#fAcc,#fOut,#mNew,#mOpen,#mView,#mAuto,#mOut,#mPin,#mKey,#mAdmin,#tabs,.pshare,.pfolder';
+  function demoMarks(){document.querySelectorAll(DLOCK).forEach(e=>e.classList.add('dlock'))}
+  demoMarks();setInterval(demoMarks,1000);
+  let dlAt=0;
+  ['pointerdown','click'].forEach(t=>document.addEventListener(t,e=>{
+    const x=e.target&&e.target.closest?e.target.closest(DLOCK):null;
+    if(x){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(t==='click'||x.id==='tabs'){if(Date.now()-dlAt>600){dlAt=Date.now();demoAuth()}}
+      return;
+    }
+    if(t==='click'&&e.target.closest&&e.target.closest('#mDoc')){e.preventDefault();e.stopImmediatePropagation();$('menu').hidden=true;demoDocx()}
+  },true));
   addEventListener('pagehide',demoStore);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)demoStore()});
   demoBeacon();
+}
+/* fix69: при открытии сайта и приложения сразу открывается страница «Сохранённые документы» (папки и документы, у каждого — уровень синхронизации) */
+async function startDocs(){
+  if(GUIDE_MODE||!(ME&&ME.id>0))return;
+  for(let i=0;i<48&&!(BGLIST&&BGLIST.length);i++)await sleep57(250);
+  if(!BGLIST||!BGLIST.length)return;
+  if(!$('docs').hidden)return;
+  try{await showDocs('open')}catch(e){}
+  setInterval(()=>{if(!$('docs').hidden)refreshBadges()},500);
 }
 async function demoDraftOffer(){/* после входа предлагаем сохранить текст из демо-редактора в аккаунт */
   if(GUIDE_MODE||!(ME&&ME.id>0))return;
@@ -4271,6 +4318,7 @@ async function guideExit(withSave){
 (async()=>{
   if(GUIDE_MODE){if(DEMO)demoBoot();else guideBoot();return}/*fix60*/
   setTimeout(demoDraftOffer,5000);/*fix68*/
+  startDocs();/*fix69*/
   syncT0=Date.now();
   BG.n++;
   let drawn=false;

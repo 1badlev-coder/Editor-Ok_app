@@ -41,6 +41,7 @@ fun EditorWebView(
     onProgress: (Int) -> Unit = {},
     onShellCached: () -> Unit = {},
     onFileChooser: ((ValueCallback<Array<Uri>>?, WebChromeClient.FileChooserParams?) -> Boolean)? = null,
+    demo: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -98,7 +99,7 @@ fun EditorWebView(
                         ): WebResourceResponse? {
                             val url = request.url?.toString().orEmpty()
                             if (request.isForMainFrame && EditorShell.isEditorDocument(url)) {
-                                EditorShell.documentResponse(ctx, app.session, viewId)?.let { return it }
+                                EditorShell.documentResponse(ctx, app.session, viewId, demo)?.let { return it }
                             }
                             val path = request.url?.path.orEmpty()
                             // help/guide.js: из сети; без сети — встроенная копия
@@ -118,12 +119,12 @@ fun EditorWebView(
                             request: WebResourceRequest?
                         ): Boolean {
                             val url = request?.url?.toString().orEmpty()
-                            return handleNav(url, onKicked, onLogout)
+                            return if (demo) false else handleNav(url, onKicked, onLogout)
                         }
 
                         @Deprecated("Deprecated in Java")
                         override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                            return handleNav(url.orEmpty(), onKicked, onLogout)
+                            return if (demo) false else handleNav(url.orEmpty(), onKicked, onLogout)
                         }
 
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
@@ -138,7 +139,9 @@ fun EditorWebView(
                     injectCookies(base, cookies)
                     onProgress(10)
                     val v = viewId.trim()
-                    val target = if (v.isNotBlank()) {
+                    val target = if (demo) {
+                        "${base}index.php?app=1&demo=1"
+                    } else if (v.isNotBlank()) {
                         "${base}index.php?app=1&v=${java.net.URLEncoder.encode(v, "UTF-8")}"
                     } else {
                         "${base}index.php?app=1"
