@@ -188,6 +188,14 @@ main{max-width:none;width:100%;margin:0;background:#fff;padding:8px 10px;border-
 .tg.open{transform:rotate(90deg)}.tg.none{visibility:hidden}
 .num{flex:none;min-width:2.6em;color:#2563eb;font-weight:600;line-height:1.4;padding:3px 4px 0 0;white-space:nowrap;touch-action:pan-y;user-select:none}
 .num.free{color:#bbb;min-width:1.6em}
+.item.xrow .ed{border-color:#16a34a;background:#f0fdf4}.item.xrow .num{color:#16a34a}
+#mOut{display:none}
+#tabs{max-width:62vw;min-width:70px}
+#bFmt{gap:1px;padding:0 4px 0 6px}
+#fmtpop{position:fixed;z-index:60;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 6px 20px #0003;padding:4px;flex-direction:column;min-width:200px}
+#fmtpop:not([hidden]){display:flex}
+#fmtpop .fmt{width:100%;justify-content:flex-start;gap:10px;height:38px;padding:0 10px}
+#fmtpop .fmt::after{content:attr(title);font:14px system-ui,sans-serif;color:#1f2937}
 .body{flex:1;min-width:0;display:flex}
 .body.above,.body.below{flex-direction:column}
 .body.inline{flex-direction:row;gap:8px;align-items:flex-start}
@@ -431,10 +439,13 @@ body.gmode .ptitle{pointer-events:none;font-weight:700}
   <span id="st"></span>
  </div>
  <div class="bar">
-  <button id="bB" class="fmt" data-ic="bold" title="Жирный (Ctrl+B)"></button>
-  <button id="bI" class="fmt" data-ic="italic" title="Курсив (Ctrl+I)"></button>
-  <button id="bU" class="fmt" data-ic="under" title="Подчёркнутый (Ctrl+U)"></button>
-  <button id="bS" class="fmt" data-ic="strike" title="Зачёркнутый"></button>
+  <button id="bFmt" class="fmt" data-ic="bold" title="Начертание: жирный, курсив, подчёркнутый, зачёркнутый"><i class="car">▾</i></button>
+  <div id="fmtpop" hidden>
+   <button id="bB" class="fmt" data-ic="bold" title="Жирный (Ctrl+B)"></button>
+   <button id="bI" class="fmt" data-ic="italic" title="Курсив (Ctrl+I)"></button>
+   <button id="bU" class="fmt" data-ic="under" title="Подчёркнутый (Ctrl+U)"></button>
+   <button id="bS" class="fmt" data-ic="strike" title="Зачёркнутый"></button>
+  </div>
   <button id="bLink" class="fmt" data-ic="link" title="Ссылка на другой документ из выделенного текста"></button>
   <span class="sep"></span>
   <button id="bNum" class="fmt" data-ic="num" title="Строка без нумерации (свободный текст)"></button>
@@ -576,6 +587,9 @@ Ctrl+S — сохранить
   <label class="fl">Новый пароль<input id="acPw" type="password" placeholder="оставьте пустым, чтобы не менять" autocomplete="new-password"></label>
   <label class="fl">Текущий пароль<input id="acOld" type="password" placeholder="нужен только для смены пароля" autocomplete="current-password"></label>
   <label class="fl" style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="acPin" type="checkbox"> Вход в редактор по ПИН-коду</label>
+  <label class="fl">Автовыход на страницу ввода ПИН-кода<select id="acOut"></select></label>
+  <label class="fl" id="acOutCW" hidden>Своё время, минут<input id="acOutC" type="number" min="1" max="1440" value="20"></label>
+  <div style="color:#64748b;font-size:12px">Если не работать в редакторе это время, документы сохранятся и откроется страница ввода ПИН-кода (при включённом входе по ПИН-коду).</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="acDev" type="button">Устройства</button><button id="acDel" type="button" class="danger">Удалить аккаунт</button></div>
   <div class="ferr" id="acErr"></div>
   <div style="display:flex;gap:8px;margin-top:8px"><button id="acOk" class="primary">Сохранить</button><button id="acCancel">Отмена</button></div>
@@ -618,13 +632,19 @@ Ctrl+S — сохранить
   <div style="display:flex;gap:8px;margin-top:12px"><button id="pNext" type="button" class="primary">Далее</button><button id="pCancel" type="button">Отмена</button></div>
 </div></div>
 <div class="ov" id="docs" hidden><div class="sheet">
-  <div class="sh"><b id="dh">Сохранённые документы</b><span style="display:flex;gap:6px;align-items:center"><button type="button" id="bCat" data-ic="plus">Добавить папку</button><button id="bClose" data-ic="x"></button></span></div>
+  <div class="sh"><b id="dh">Сохранённые документы</b><span style="display:flex;gap:6px;align-items:center"><button type="button" id="bNewDoc" data-ic="plus">Новая страница</button><button type="button" id="bCat" data-ic="plus">Добавить папку</button><button id="bClose" data-ic="x"></button></span></div>
   <div id="dl"></div>
 </div></div>
 <div class="ov" id="shareov" hidden><div class="sheet">
   <div class="sh"><b>Общий доступ</b><button type="button" id="shClose" data-ic="x"></button></div>
   <label class="fl">Найти пользователя<input id="shQ" type="search" placeholder="ник или почта" autocomplete="off"></label>
   <div id="shareFind"></div>
+  <div id="slBox" style="margin:8px 0 4px">
+    <button type="button" id="slMake" class="primary">Поделиться ссылкой на документ</button>
+    <div id="slRow" hidden style="display:flex;gap:6px;margin-top:6px"><input id="slUrl" readonly style="flex:1;min-width:0" aria-label="Ссылка на документ"><button type="button" id="slCopy">Копировать ссылку</button></div>
+    <button type="button" id="slOff" class="danger" hidden style="margin-top:6px">Отменить доступ по ссылке</button>
+    <div style="color:#64748b;font-size:12px;margin-top:4px">По ссылке документ открывается в демо-редакторе только как текст, без фото и вложений.</div>
+  </div>
   <div class="mh" style="margin-top:10px">Кому открыт доступ</div>
   <div id="shareList"></div>
   <div style="display:flex;gap:8px;margin-top:12px"><button type="button" id="shOk" class="primary">Сохранить</button><button type="button" id="shCancel">Отмена</button></div>
@@ -981,9 +1001,9 @@ function redo(){if(!R.length)return;H.push(snapJ());restore(R.pop())}
 function normalize(){let p=-1;S.items.forEach(it=>{it.l=Math.max(0,Math.min(it.l,p+1));p=it.l})}
 function subtreeEnd(i){let e=i+1;while(e<S.items.length&&S.items[e].l>S.items[i].l)e++;return e}
 const hasKids=i=>i+1<S.items.length&&S.items[i+1].l>S.items[i].l;
-function numbers(){
+function numbers(list){
   const c=[],r=[];
-  S.items.forEach(it=>{
+  (list||S.items).forEach(it=>{
     if(it.n){c.length=0;r.push('');return}
     c.length=it.l+1;
     for(let k=0;k<it.l;k++)if(!c[k])c[k]=1;
@@ -1129,6 +1149,23 @@ document.addEventListener('pointerdown',e=>{
   if(act>=0&&!e.target.closest('.im,#top,.ov,#dd')){act=-1;updAct()}
 },true);
 
+/* fix70: ПКМ или долгое нажатие на номер строки — строка отмечается зелёным (не попадает в копирование и сохранение в файл) */
+function numMark(num,it,docId,can){
+  let last=0;
+  const tog=()=>{
+    if(Date.now()-last<900)return;last=Date.now();
+    if(!can)return flash('Документ только для чтения');
+    focusPane(docId);it.x=!it.x;if(!it.x)delete it.x;setDirty(true);render();
+    flash(it.x?'Строка отмечена зелёным: в копирование и сохранение в файл не попадёт':'Отметка снята');
+  };
+  num.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();tog()});
+  let lp=null,sx=0,sy=0;
+  num.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;clearTimeout(lp);lp=setTimeout(()=>{lp=null;try{navigator.vibrate&&navigator.vibrate(20)}catch(x){}tog()},550)},{passive:true});
+  const c=()=>{clearTimeout(lp);lp=null};
+  num.addEventListener('touchend',c);num.addEventListener('touchcancel',c);
+  num.addEventListener('touchmove',e=>{const t=e.touches[0];if(Math.abs(t.clientX-sx)+Math.abs(t.clientY-sy)>12)c()},{passive:true});
+}
+function expList(){return S.items.filter(it=>!it.x)}
 function swipe(n,i){
   let x0=null;
   n.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
@@ -1548,7 +1585,7 @@ function renderItemsInto(box, docId, active, focusPos){
     if(i<skipUntil)return;
     if(hide!==null&&it.l>hide)return;
     hide=null;if(it.c&&hasKidsFor(items,i))hide=it.l;
-    const row=el('div','item'+(active&&SEL.has(i)?' selrow':''));row.dataset.i=i;row.dataset.doc=docId;
+    const row=el('div','item'+(active&&SEL.has(i)?' selrow':'')+(it.x?' xrow':''));row.dataset.i=i;row.dataset.doc=docId;
     row.style.paddingLeft=it.l*step+'px';
     row.style.setProperty('--lvl',String(Math.max(0,it.l)));
     row.style.setProperty('--step',step+'px');
@@ -1577,7 +1614,7 @@ function renderItemsInto(box, docId, active, focusPos){
       tg.onclick=()=>{focusPane(docId);it.c=!it.c;setDirty(true);render()};
     }
     const num=el('span','num'+(it.n?' free':''),it.n?'•':nums[i]);
-    swipe(num,i);
+    swipe(num,i);numMark(num,it,docId,active&&canEditDoc(st.S));
     num.addEventListener('touchstart',()=>focusPane(docId),{passive:true});
     const ed=el('div','ed'+(it.cl?' clamp':''));ed.contentEditable=(codeMode||it.cl||!active||!canEditDoc(st.S))?'false':'true';ed.dataset.i=i;ed.innerHTML=it.t;
     ed.oninput=()=>{if(!noHist)hist('type');it.t=clean(ed.innerHTML);paintSpans(ed);setDirty(true);requestAnimationFrame(()=>keepCaret(ed))};
@@ -1816,10 +1853,18 @@ function updTab(){
   const o=$('tabs').querySelector('option[value="'+S.id+'"]');if(o)o.textContent=(dirty?'● ':'')+(S.title||'Без названия');
   const pt=titleEl();if(pt&&document.activeElement!==pt)pt.value=S.title||'';
 }
+function tabsFit(){/* fix70: ширина списка открытых документов — по тексту выбранного названия */
+  const t=$('tabs');if(!t||!t.options||!t.options.length)return;
+  const o=t.options[t.selectedIndex],m=tabsFit.s||(tabsFit.s=document.createElement('span'));
+  m.style.cssText='position:absolute;visibility:hidden;white-space:pre;left:-9999px;top:0';
+  m.style.font=getComputedStyle(t).font;m.textContent=o?o.text:'';document.body.append(m);
+  const w=m.offsetWidth;m.remove();
+  t.style.width=Math.max(70,Math.min(w+36,Math.round(innerWidth*0.62)))+'px';
+}
 function fillTabs(){
   const t=$('tabs');t.textContent='';
   ORDER.forEach(id=>{const o=id===S.id?{S,dirty}:OPEN[id];if(!o)return;t.add(new Option((o.dirty?'● ':'')+(o.S.title||'Без названия'),id))});
-  t.value=S.id;persistOpen();
+  t.value=S.id;persistOpen();try{tabsFit()}catch(e){}
 }
 function highlightPanes(){
   document.querySelectorAll('#split .pane').forEach(p=>{
@@ -2143,7 +2188,7 @@ async function showDocs(mode,cb){
   const a=Array.isArray(l)?l:(Array.isArray(BGLIST)?BGLIST:[]),cs=Array.isArray(cats)?cats:(Array.isArray(CATS)?CATS:[]);CATS=cs;/*fix69: офлайн — список из памяти устройства*/
   const box=$('dl');box.textContent='';
   $('dh').textContent=dMode==='link'?'Выберите документ для ссылки':'Сохранённые документы';
-  $('bCat').hidden=dMode==='link';
+  $('bCat').hidden=dMode==='link';$('bNewDoc').hidden=dMode==='link';/*fix70*/
   const folded=foldGet();
   const groups=[{id:'',name:'Без категории'}].concat(cs).concat([{id:'shared',name:'Общие документы'}]);
   groups.forEach(gr=>{
@@ -2244,8 +2289,8 @@ function exitCode(silent){
 
 // ---- вспомогательное ----
 function toTxt(){
-  const n=numbers();
-  return S.items.map((it,i)=>'    '.repeat(it.l)+(n[i]?n[i]+' ':'')+plain(it.t)).join('\n')+'\n';
+  const L=expList(),n=numbers(L);/*fix70: отмеченные зелёным строки не выводятся*/
+  return L.map((it,i)=>'    '.repeat(it.l)+(n[i]?n[i]+' ':'')+plain(it.t)).join('\n')+'\n';
 }
 function shrink(f){
   return new Promise(res=>{
@@ -2281,7 +2326,26 @@ $('split').addEventListener('click',e=>{
 });
 $('mNew').onclick=newPage;
 $('mOpen').onclick=()=>showDocs('open');
+/* fix70: «Начертание» — выпадающий список: жирный, курсив, подчёркнутый, зачёркнутый */
+(function(){
+  const pop=$('fmtpop'),b=$('bFmt');if(!pop||!b)return;
+  document.body.append(pop);
+  const close=()=>{pop.hidden=true};
+  b.onclick=()=>{
+    if(!pop.hidden)return close();
+    const r=b.getBoundingClientRect();
+    pop.style.left=Math.max(6,Math.min(r.left,innerWidth-pop.offsetWidth-6))+'px';
+    pop.style.top=(r.bottom+4)+'px';pop.hidden=false;
+    pop.style.left=Math.max(6,Math.min(r.left,innerWidth-pop.offsetWidth-6))+'px';
+  };
+  b.onmousedown=pop.onmousedown=e=>e.preventDefault();
+  document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!e.target.closest('#fmtpop,#bFmt'))close()},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+  addEventListener('resize',close);
+})();
+setInterval(()=>{try{tabsFit()}catch(e){}},1500);
 $('bClose').onclick=()=>$('docs').hidden=true;
+$('bNewDoc').onclick=()=>{$('docs').hidden=true;newPage()};
 $('docs').onclick=e=>{if(e.target===$('docs'))$('docs').hidden=true};
 // ---- общий доступ ----
 let shareDraft=[];
@@ -2310,10 +2374,28 @@ function renderShareFind(list){
   });
 }
 let shareFindT=null;
+function slShow(tok){/* fix70 */
+  const has=!!tok;
+  $('slRow').hidden=!has;$('slOff').hidden=!has;$('slMake').hidden=has;
+  $('slUrl').value=has?new URL('index.php?s='+tok,location.href).href:'';
+}
+$('slMake').onclick=async()=>{
+  const r=await api('share_link',{id:S.id,mode:'make'});
+  if(!r||r.error)return alert('Не удалось создать ссылку');
+  slShow(r.token);
+};
+$('slCopy').onclick=()=>{const u=$('slUrl');u.select();copyToClip(u.value,'Ссылка скопирована')};
+$('slOff').onclick=async()=>{
+  if(!confirm('Отменить доступ по ссылке? Старая ссылка перестанет открывать документ.'))return;
+  const r=await api('share_link',{id:S.id,mode:'off'});
+  if(!r||r.error)return alert('Не удалось отменить доступ по ссылке');
+  slShow('');flash('Доступ по ссылке отменён');
+};
 async function openShareModal(){
   if(!S.id||!isOwnerDoc(S))return;
   $('shQ').value='';$('shareFind').textContent='';
   const r=await api('share_get',null,'&id='+encodeURIComponent(S.id));
+  try{const lk=await api('share_link',{id:S.id,mode:'get'});slShow(lk&&!lk.error?lk.token:'')}catch(e){slShow('')}
   shareDraft=Array.isArray(r&&r.share)?r.share.map(s=>({uid:s.uid,nick:s.nick,email:s.email,edit:!!s.edit})):(S.share||[]).slice();
   renderShareList();
   $('shareov').hidden=false;$('shQ').focus();
@@ -2716,12 +2798,12 @@ function bindRowCtx(row,i){
     cur=i;sync();ctxOpen(i,x,y);
   };
   row.oncontextmenu=e=>{
-    if(e.target.closest('.grip,.im,.ck,.tg,.calc,.atm video,.atmx'))return;
+    if(e.target.closest('.grip,.im,.ck,.tg,.calc,.num,.atm video,.atmx'))return;
     e.preventDefault();go(e.clientX,e.clientY);
   };
   let lp=null,sx=0,sy=0;
   row.addEventListener('touchstart',e=>{
-    if(e.target.closest('.grip,.im,.ck,.tg,.calc,.atm video,.atmx'))return;
+    if(e.target.closest('.grip,.im,.ck,.tg,.calc,.num,.atm video,.atmx'))return;
     const t=e.touches[0];sx=t.clientX;sy=t.clientY;
     clearTimeout(lp);
     lp=setTimeout(()=>{lp=null;go(sx,sy)},550);
@@ -3103,7 +3185,7 @@ $('mDoc').onclick=async()=>{
   if(codeMode&&!exitCode(true))return;
   const tt=titleEl();if(tt)S.title=tt.value;flash('Готовим файл Word…');
   try{
-    const r=await fetch('?api=docx',{method:'POST',body:JSON.stringify({title:S.title||'Без названия',items:S.items,nums:numbers()})});
+    const r=await fetch('?api=docx',{method:'POST',body:JSON.stringify({title:S.title||'Без названия',items:expList(),nums:numbers(expList())})});
     if(r.status===401){let j={};try{j=await r.json()}catch(x){}if(j.error==='account')return toLogin();return alert('Сессия закончилась. Обновите страницу и введите ПИН-код.')}
     if(!r.ok){let j={};try{j=await r.json()}catch(x){}return alert('Не удалось создать файл Word: '+(j.error||r.status))}
     const b=await r.blob();
@@ -3201,9 +3283,20 @@ footFit();
 // настройка аккаунта
 function accOpen(){
   $('acId').value=ME.id;$('acNick').value=ME.nick;$('acMail').value=ME.email;$('acPw').value='';$('acOld').value='';$('acErr').textContent='';
-  $('acPin').checked=!!ME.pinOn;
+  $('acPin').checked=!!ME.pinOn;accOutFill();
   $('accov').hidden=false;
 }
+function accOutFill(){/* fix70: автовыход на ПИН-код — в настройках аккаунта */
+  const s=$('acOut');s.textContent='';s.add(new Option('Выключен','0'));
+  const vals=OOPTS.map(a=>+a[0]);
+  OOPTS.forEach(a=>s.add(new Option(a[1],String(a[0]))));
+  if(outMin&&!vals.includes(outMin))s.add(new Option(outMin+' мин',String(outMin)));
+  s.add(new Option('Своё время…','custom'));
+  s.value=String(outMin||0);$('acOutCW').hidden=true;
+}
+function accOutSet(m){outMin=m;LS('lists_out',String(m));outLast=Date.now();outLabel();flash(m?'Автовыход включён: '+m+' мин':'Автовыход выключен')}
+$('acOut').onchange=()=>{const v=$('acOut').value;if(v==='custom'){$('acOutCW').hidden=false;$('acOutC').focus();return}$('acOutCW').hidden=true;accOutSet(+v)};
+$('acOutC').onchange=()=>{const m=Math.round(+$('acOutC').value);if(!(m>=1&&m<=1440))return alert('Время — от 1 минуты до 24 часов');accOutSet(m);accOutFill()};
 $('acPin').onchange=()=>setPinOn($('acPin').checked);
 $('fAcc').onclick=accOpen;
 $('acCancel').onclick=$('acClose').onclick=()=>{$('accov').hidden=true};
@@ -3235,14 +3328,14 @@ async function edokBuild(){
   const t=titleEl(),title=(t&&t.value)||S.title||'Без названия';
   const cat=CATS.find(c=>c.id===S.cat);
   const names=new Set();
-  S.items.forEach(it=>{if(it.img)names.add(it.img);if(it.at&&it.at.n)names.add(it.at.n)});
+  expList().forEach(it=>{if(it.img)names.add(it.img);if(it.at&&it.at.n)names.add(it.at.n)});
   const files={};let miss=0;
   for(const n of names){
     try{const r=await fetch('index.php?api=up&n='+encodeURIComponent(n));if(!r.ok)throw 0;const bl=await r.blob();files[n]={type:bl.type||'',b64:await edokB64(bl)}}
     catch(e){miss++}
   }
   /* права доступа (кому открыт документ) в файл не попадают */
-  const doc={title:title,catName:cat?cat.name:'',grid:S.grid||'',updated:S.updated||0,items:JSON.parse(JSON.stringify(S.items))};
+  const doc={title:title,catName:cat?cat.name:'',grid:S.grid||'',updated:S.updated||0,items:JSON.parse(JSON.stringify(expList()))};
   const body=JSON.stringify({format:'edOk',version:1,app:'Editor-Ok',nick:ME.nick,saved:new Date().toISOString(),doc:doc,files:files});
   return {blob:new Blob([body],{type:'application/octet-stream'}),miss};
 }
@@ -4180,11 +4273,11 @@ function guideApi(a,body,q){
   return Promise.resolve({ok:true});
 }
 /* fix68: демо-редактор без регистрации — данные только на этом устройстве (в браузере) */
-const DKEY='eo_demo_v1';let demoT=null;
+const DKEY='eo_demo_v1';let demoT=null,DSHARED=false;
 function demoRead(){try{const j=JSON.parse(localStorage.getItem(DKEY)||'null');return(j&&Array.isArray(j.items))?j:null}catch(e){return null}}
 function demoStore(){
   clearTimeout(demoT);demoT=null;
-  if(!S||S.id!=='demo')return;
+  if(!S||S.id!=='demo'||DSHARED)return;
   try{
     const t=titleEl(),title=(t&&t.value)||S.title||'Новый документ';S.title=title;
     localStorage.setItem(DKEY,JSON.stringify({title:title,grid:S.grid||'',items:S.items,saved:Date.now()}));
@@ -4206,7 +4299,7 @@ function demoSaveDlg(){demoStore();$('demoov').hidden=false}
 async function demoDocx(){
   const tt=titleEl();if(tt)S.title=tt.value;flash('Готовим файл Word…');
   try{
-    const r=await fetch('index.php?demo=docx',{method:'POST',body:JSON.stringify({title:S.title||'Без названия',items:S.items,nums:numbers()})});
+    const r=await fetch('index.php?demo=docx',{method:'POST',body:JSON.stringify({title:S.title||'Без названия',items:expList(),nums:numbers(expList())})});
     if(!r.ok)return alert('Не удалось создать файл Word');
     const b=await r.blob(),a=document.createElement('a');
     a.href=URL.createObjectURL(b);a.download=((S.title||'document').replace(/[\\/:*?"<>|]+/g,'_').trim()||'document')+'.docx';
@@ -4246,9 +4339,10 @@ function demoBoot(){
   document.body.classList.add('dmode');
   ME.nick='Гость';const fn=$('fNick');fn.textContent='Гость — войти';fn.style.cursor='pointer';fn.onclick=()=>demoAuth();
   $('top').inert=false;document.querySelector('main').inert=false;
-  demoApply(demoRead()||{title:'Новый документ',items:[{}]});
+  const shd=GUIDE_DOC&&GUIDE_DOC.shared;DSHARED=!!shd;
+  demoApply(shd?{title:shd.title,grid:shd.grid,items:shd.items}:(demoRead()||{title:'Новый документ',items:[{}]}));
   const g=$('gEd');g.hidden=false;
-  g.innerHTML='<b class="gtag">Демо: текст хранится только на этом устройстве</b><button id="dOpen" class="gbtn" type="button">Открыть .edOk</button><button id="dSave" class="gbtn p" type="button">Сохранить…</button><button id="dLogin" class="gbtn" type="button">Войти</button>';
+  g.innerHTML='<b class="gtag">'+(DSHARED?'Документ по ссылке: правки на сайте не сохраняются':'Демо: текст хранится только на этом устройстве')+'</b><button id="dOpen" class="gbtn" type="button">Открыть .edOk</button><button id="dSave" class="gbtn p" type="button">Сохранить…</button><button id="dLogin" class="gbtn" type="button">Войти</button>';
   $('dSave').onclick=demoSaveDlg;$('dLogin').onclick=()=>demoAuth();
   $('dOpen').onclick=()=>{const i=$('fFile');i.value='';i.click()};
   $('dvAuth').onclick=()=>{$('demoov').hidden=true;demoAuth()};
