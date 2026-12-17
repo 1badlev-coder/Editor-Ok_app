@@ -43,7 +43,7 @@ object DemoPush {
 
     /** Вызывается при открытии приложения: для админа включает опрос, для остальных выключает. */
     fun sync(ctx: Context, isAdmin: Boolean) {
-        val js = ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+        val js = ctx.getSystemService(JobScheduler::class.java)
         if (!isAdmin) {
             js.cancel(JOB_ID)
             prefs(ctx).edit().clear().apply()
@@ -70,8 +70,7 @@ object DemoPush {
     }
 
     private fun ensureChannel(ctx: Context) {
-        if (Build.VERSION.SDK_INT < 26) return
-        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) != null) return
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Заходы на демо-страницу", NotificationManager.IMPORTANCE_DEFAULT)

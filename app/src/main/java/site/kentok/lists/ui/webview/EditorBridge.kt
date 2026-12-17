@@ -92,7 +92,7 @@ class EditorBridge(
     @JavascriptInterface
     fun copyText(text: String): String {
         return try {
-            val cm = app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val cm = app.getSystemService(android.content.ClipboardManager::class.java)
             cm.setPrimaryClip(android.content.ClipData.newPlainText("Editor-Ok", text))
             "1"
         } catch (e: Exception) { "0" }
@@ -102,7 +102,7 @@ class EditorBridge(
     @JavascriptInterface
     fun getClipboard(): String {
         return try {
-            val cm = app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val cm = app.getSystemService(android.content.ClipboardManager::class.java)
             val c = cm.primaryClip
             if (c != null && c.itemCount > 0) c.getItemAt(0).coerceToText(app).toString() else ""
         } catch (e: Exception) { "" }
@@ -123,6 +123,15 @@ class EditorBridge(
             "0"
         }
     }
+
+    /** v2.13.0: «Только локальное хранение» — файл имя.edOk в папке Documents/Editor-OK. */
+    @JavascriptInterface
+    fun writeLocalFile(name: String, content: String): String =
+        if (site.kentok.lists.util.LocalDocFiles.write(app, name, content)) "1" else "0"
+
+    @JavascriptInterface
+    fun deleteLocalFile(name: String): String =
+        if (site.kentok.lists.util.LocalDocFiles.delete(app, name)) "1" else "0"
 
     @JavascriptInterface
     fun onKicked() {

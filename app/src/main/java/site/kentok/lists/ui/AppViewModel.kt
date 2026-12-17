@@ -1130,7 +1130,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             append(doc.title.ifBlank { "Список" }).append("\n\n")
             doc.items.forEach { append(it.t.replace(Regex("</?(b|i|u|s|strong|em)>", RegexOption.IGNORE_CASE), "")).append('\n') }
         }
-        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val cm = context.getSystemService(ClipboardManager::class.java)
         cm.setPrimaryClip(ClipData.newPlainText("Editor-Ok", text))
         _ui.value = _ui.value.copy(info = "Текст скопирован", message = null)
     }

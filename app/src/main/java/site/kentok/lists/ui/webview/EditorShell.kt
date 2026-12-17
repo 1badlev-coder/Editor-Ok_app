@@ -65,8 +65,12 @@ object EditorShell {
         val u = url.lowercase()
         if (!u.contains("editor-ok.kent-ok.site")) return false
         if (u.contains("api=") || u.contains("asset=") || u.contains("apps=") || u.contains("apk=")) return false
+        // кабинет админа и страница по ссылке — настоящие страницы сайта, а не встроенный редактор
+        if (ADMIN_OR_SHARE.containsMatchIn(u)) return false
         return u.contains("index.php") && (u.contains("app=1") || u.contains("v=") || u.contains("e="))
     }
+
+    private val ADMIN_OR_SHARE = Regex("""[?&](p=admin|adm=|s=)""")
 
     fun documentResponse(context: Context, session: SessionStore, viewId: String, demo: Boolean = false): WebResourceResponse? {
         return try {

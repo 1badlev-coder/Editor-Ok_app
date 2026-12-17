@@ -2,7 +2,6 @@ package site.kentok.lists.ui.webview
 
 import android.annotation.SuppressLint
 import android.net.Uri
-import android.os.Build
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
@@ -73,9 +72,7 @@ fun EditorWebView(
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                     settings.userAgentString =
                         settings.userAgentString + " EditorOkApp/${BuildConfig.VERSION_NAME}"
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    }
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     addJavascriptInterface(bridge, "EditorBridge")
                     webChromeClient = object : WebChromeClient() {
                         override fun onProgressChanged(view: WebView?, newProgress: Int) {

@@ -1,7 +1,6 @@
 package site.kentok.lists.data.local
 
 import android.content.Context
-import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -59,10 +58,8 @@ class EditorShellCache(private val context: Context) {
             File(context.cacheDir, "WebView").deleteRecursively()
             File(context.filesDir, "editor_shell").deleteRecursively()
             context.getDir("webview", Context.MODE_PRIVATE)?.deleteRecursively()
-            if (Build.VERSION.SDK_INT >= 24) {
-                File(context.dataDir, "app_webview").deleteRecursively()
-                File(context.dataDir, "cache/WebView").deleteRecursively()
-            }
+            File(context.dataDir, "app_webview").deleteRecursively()
+            File(context.dataDir, "cache/WebView").deleteRecursively()
         } catch (_: Exception) {}
     }
 

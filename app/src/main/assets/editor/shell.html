@@ -372,6 +372,7 @@ __APP_DL_CSS__
 #sync #syncTxt{margin:0;min-height:0;font-size:12px;line-height:1.25;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #sync #syncTime{display:none}
 /* статус синхронизации документа в списке */
+.doc .lc{font-size:11px;white-space:nowrap;display:flex;align-items:center;gap:3px;color:#334155;cursor:pointer}
 .doc .dsync{display:inline-block;font-size:10px;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e2e8f0;color:#334155;white-space:nowrap}
 .doc .dsync.ok{background:#dcfce7;color:#166534}
 .doc .dsync.sync{background:#dbeafe;color:#1e40af}
@@ -613,6 +614,8 @@ Ctrl+S — сохранить
   <label class="gdo"><input type="radio" name="gdm" value="h"> Только горизонтальные</label>
   <label class="gdo"><input type="radio" name="gdm" value="v"> Только вертикальные</label>
   <label class="gdo"><input type="radio" name="gdm" value="none"> Без линий</label>
+  <label class="gdo" style="margin-top:8px;border-top:1px solid #e2e8f0;padding-top:8px"><input type="checkbox" id="gdLocal"> Только локальное хранение</label>
+  <div style="font-size:11px;color:#64748b;margin:2px 0 0 24px">Документ останется на этом устройстве (файл в папке Editor-OK) и не будет синхронизироваться с сервером.</div>
   <div style="display:flex;gap:8px;margin-top:14px"><button id="gdOk" class="primary">Создать документ</button><button id="gdCancel">Отмена</button></div>
 </div></div>
 <div class="ov" id="pinask" hidden><div class="sheet">
@@ -953,7 +956,7 @@ function clean(h){
   h=String(h||'');
   h=h.replace(/<font\b[^>]*\bcolor\s*=\s*["']?(#[0-9a-fA-F]{3,8})["']?[^>]*>/gi,(m,c)=>{const x=normHex(c);return x?'<span data-c="'+x+'">':''})
    .replace(/<\/font>/gi,'</span>')
-   .replace(/<span\b[^>]*style=["'][^"']*color:\s*(#[0-9a-fA-F]{3,8})\b[^"']*["'][^>]*>/gi,(m,c)=>{const x=normHex(c);return x?'<span data-c="'+x+'">':''})
+   .replace(/<span\b[^>]*style=["'][^"']*color:\s*(#[0-9a-fA-F]{3,8}|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+[^)]*\))[^"']*["'][^>]*>/gi,(m,c)=>{const q=c.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);if(q)c='#'+[q[1],q[2],q[3]].map(v=>Math.min(255,+v).toString(16).padStart(2,'0')).join('');const x=normHex(c);return x?'<span data-c="'+x+'">':''})/*fix71: rgb(...)*/
    .replace(/<a\b[^>]*?\bdata-d="([A-Za-z0-9_-]{1,64})"[^>]*>/gi,'<a data-d="$1">')
    .replace(/<(?!\/?(b|i|u|s|strike|br|a|span)\b)[^>]*>/gi,'')
    .replace(/<(\/?)(b|i|u|s|strike|br)\b[^>]*>/gi,'<$1$2>')
@@ -1859,7 +1862,7 @@ function tabsFit(){/* fix70: ширина списка открытых доку
   m.style.cssText='position:absolute;visibility:hidden;white-space:pre;left:-9999px;top:0';
   m.style.font=getComputedStyle(t).font;m.textContent=o?o.text:'';document.body.append(m);
   const w=m.offsetWidth;m.remove();
-  t.style.width=Math.max(70,Math.min(w+36,Math.round(innerWidth*0.62)))+'px';
+  t.style.width=Math.max(90,Math.min(w+56,Math.round(innerWidth*0.62)))+'px';
 }
 function fillTabs(){
   const t=$('tabs');t.textContent='';
@@ -2022,7 +2025,7 @@ function saveDoc(st){
   const run=saveQ.then(async()=>{
     if(!canEditDoc(st))return 'readonly';
     const r=await api(GUIDE_MODE?'guide_save':'save',st);
-    if(r&&r.ok){st.rev=r.rev;if(r.updated)st.updated=r.updated;else st.updated=Math.floor(Date.now()/1000);docLockTouch(st.id);try{const sn=JSON.parse(JSON.stringify(st));delete sn.syncing;delete sn.openedBy;offPutDoc(sn)}catch(e){}return 'ok'}
+    if(r&&r.ok){st.rev=r.rev;if(r.updated)st.updated=r.updated;else st.updated=Math.floor(Date.now()/1000);docLockTouch(st.id);try{const sn=JSON.parse(JSON.stringify(st));delete sn.syncing;delete sn.openedBy;if(!isLid(st.id))offPutDoc(sn)}catch(e){}return 'ok'}
     if(r&&r.error==='conflict')return 'conflict';
     if(r&&r.error==='opened'){st.openedBy=r.openedBy||st.openedBy;st.canEdit=false;return 'opened'}
     if(r&&r.error==='forbidden'){st.canEdit=false;return 'readonly'}
@@ -2031,7 +2034,7 @@ function saveDoc(st){
   saveQ=run.catch(()=>{});return run;
 }
 function docLockTouch(id){if(id)api('doc_ping',{id}).catch(()=>{})}
-function docLockRelease(id){if(id){try{navigator.sendBeacon('?api=doc_unlock',new Blob([JSON.stringify({id})],{type:'text/plain'}))}catch(e){api('doc_unlock',{id})}}}
+function docLockRelease(id){if(id&&!isLid(id)){try{navigator.sendBeacon('?api=doc_unlock',new Blob([JSON.stringify({id})],{type:'text/plain'}))}catch(e){api('doc_unlock',{id})}}}
 let lockResolve=null;
 function showLockDialog(msg,title,repl){
   return new Promise(resolve=>{
@@ -2085,10 +2088,10 @@ async function openById(id){
 function gridAsk(){
   return new Promise(res=>{
     const ov=$('gridov');
-    ov.querySelector('input[value=all]').checked=true;
+    ov.querySelector('input[value=all]').checked=true;$('gdLocal').checked=false;
     ov.hidden=false;
     const done=v=>{ov.hidden=true;$('gdOk').onclick=$('gdCancel').onclick=$('gdClose').onclick=ov.onclick=ov.onkeydown=null;res(v)};
-    $('gdOk').onclick=()=>{const c=ov.querySelector('input[name=gdm]:checked');done(c?(c.value==='none'?'':c.value):'all')};
+    $('gdOk').onclick=()=>{gridAsk.local=$('gdLocal').checked;if(gridAsk.local)lfDir(true);const c=ov.querySelector('input[name=gdm]:checked');done(c?(c.value==='none'?'':c.value):'all')};
     $('gdCancel').onclick=$('gdClose').onclick=()=>done(null);
     ov.onclick=e=>{if(e.target===ov)done(null)};
     ov.onkeydown=e=>{if(e.key==='Escape')done(null);else if(e.key==='Enter'&&e.target.tagName!=='BUTTON')$('gdOk').click()};
@@ -2098,7 +2101,7 @@ function gridAsk(){
 async function newPage(){
   if(!needEditor())return;
   const g=await gridAsk();if(g===null)return;
-  const d=await api('create',{grid:g||'none'});
+  const d=await api('create',gridAsk.local?{grid:g||'none',local:true}:{grid:g||'none'});
   if(d.error)return alert('Не удалось создать страницу');
   const need=!d.grid;d.grid=g||'none';
   loadPage(d);
@@ -2180,27 +2183,151 @@ function folderBtn(){
   b.classList.toggle('on',!!(S.id&&S.cat&&c));
   b.title=S.id?(c?('Папка: '+c.name):'Папка для сохранения'):'Папка для сохранения';
 }
+/* fix71: «Только локальное хранение» — документ живёт только на устройстве, на сервер не уходит */
+function isLid(id){return typeof id==='string'&&id.indexOf('L_')===0}
+const LPF=()=>'eoL:'+((typeof ME==='object'&&ME&&ME.nick)||'')+':';
+const LDB={
+  ids(){try{return JSON.parse(localStorage.getItem(LPF()+'idx')||'[]')}catch(e){return []}},
+  setIds(a){try{localStorage.setItem(LPF()+'idx',JSON.stringify(a))}catch(e){}},
+  get(id){try{return JSON.parse(localStorage.getItem(LPF()+'d:'+id)||'null')}catch(e){return null}},
+  put(d){
+    try{
+      localStorage.setItem(LPF()+'d:'+d.id,JSON.stringify(d));
+      const a=this.ids();if(a.indexOf(d.id)<0){a.push(d.id);this.setIds(a)}
+    }catch(e){return false}
+    lmirror(d);return true;
+  },
+  del(id){
+    const d=this.get(id);
+    try{localStorage.removeItem(LPF()+'d:'+id);this.setIds(this.ids().filter(x=>x!==id))}catch(e){}
+    lunmirror(id);
+  },
+  metas(){return this.ids().map(id=>this.get(id)).filter(Boolean).map(d=>({id:d.id,title:d.title,cat:'',updated:d.updated,rev:d.rev,isOwner:true,canEdit:true,local:true}))}
+};
+/* имена файлов в папке Editor-OK: имя_документа.edOk */
+const lfnGet=()=>{try{return JSON.parse(LS(LPF()+'fn')||'{}')}catch(e){return {}}};
+const lfnSet=o=>LS(LPF()+'fn',JSON.stringify(o));
+function lfName(d){
+  const base=(d.title||'Без названия').replace(/[\\\/:*?"<>|\u0000-\u001f]/g,'_').trim().slice(0,100)||'Документ';
+  const m=lfnGet();let n=base+'.edOk',i=2;
+  while(Object.keys(m).some(k=>k!==d.id&&m[k]===n))n=base+' ('+(i++)+').edOk';
+  return n;
+}
+function idbOpenL(){return new Promise((res,rej)=>{const r=indexedDB.open('eoL',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbGetL(k){const db=await idbOpenL();return new Promise((res,rej)=>{const q=db.transaction('h').objectStore('h').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function idbPutL(k,v){const db=await idbOpenL();return new Promise((res,rej)=>{const t=db.transaction('h','readwrite');t.objectStore('h').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}
+/* веб-версия: папка Editor-OK создаётся внутри каталога, который пользователь выбрал один раз (браузер не даёт писать на диск без выбора) */
+async function lfDir(ask){
+  try{
+    if(window.EditorBridge||!window.indexedDB)return null;
+    let h=await idbGetL('dir');
+    if(!h&&ask&&window.showDirectoryPicker){h=await showDirectoryPicker({mode:'readwrite',id:'editorok'});await idbPutL('dir',h)}
+    if(!h)return null;
+    if(await h.queryPermission({mode:'readwrite'})!=='granted'){
+      if(!ask)return null;
+      if(await h.requestPermission({mode:'readwrite'})!=='granted')return null;
+    }
+    return await h.getDirectoryHandle('Editor-OK',{create:true});
+  }catch(e){return null}
+}
+async function lfWrite(n,body){
+  if(window.EditorBridge){if(EditorBridge.writeLocalFile)try{EditorBridge.writeLocalFile(n,body)}catch(e){}return}
+  const d=await lfDir(false);if(!d)return;
+  try{const fh=await d.getFileHandle(n,{create:true}),w=await fh.createWritable();await w.write(body);await w.close()}catch(e){}
+}
+async function lfRemove(n){
+  if(window.EditorBridge){if(EditorBridge.deleteLocalFile)try{EditorBridge.deleteLocalFile(n)}catch(e){}return}
+  const d=await lfDir(false);if(!d)return;
+  try{await d.removeEntry(n)}catch(e){}
+}
+function lmirror(d){
+  try{
+    const m=lfnGet(),nn=lfName(d),old=m[d.id];
+    const body=JSON.stringify({format:'edOk',version:1,app:'Editor-Ok',nick:(ME&&ME.nick)||'',saved:new Date().toISOString(),doc:{title:d.title,catName:'',grid:d.grid||'',updated:d.updated,items:d.items},files:{}});
+    if(old&&old!==nn)lfRemove(old);
+    m[d.id]=nn;lfnSet(m);lfWrite(nn,body);
+  }catch(e){}
+}
+function lunmirror(id){
+  try{const m=lfnGet();if(m[id]){lfRemove(m[id]);delete m[id];lfnSet(m)}}catch(e){}
+}
+const L_API=api;
+function lqid(q){const m=/[?&]id=([^&]+)/.exec(q||'');return m?decodeURIComponent(m[1]):''}
+api=async function(a,body,q){
+  if(GUIDE_MODE)return L_API(a,body,q);
+  const id=(body&&body.id)||lqid(q);
+  if(isLid(id)){
+    if(a==='load'){const d=LDB.get(id);return d?Object.assign({},d,{canEdit:true,isOwner:true,share:[],local:true}):{error:'not found'}}
+    if(a==='save'){
+      const d=LDB.get(id)||{id:id,rev:1};
+      d.title=String(body.title||'Без названия');d.items=body.items;d.grid=body.grid||d.grid||'';
+      d.rev=(d.rev||1)+1;d.updated=Math.floor(Date.now()/1000);d.cat='';d.local=true;
+      if(!LDB.put(d))return {error:'quota'};
+      return {ok:true,rev:d.rev,updated:d.updated};
+    }
+    if(a==='delete'){LDB.del(id);return {ok:true}}
+    return {ok:true};
+  }
+  if(a==='create'&&body&&body.local){
+    const now=Math.floor(Date.now()/1000),nid='L_'+now+'_'+Math.random().toString(36).slice(2,6);
+    const d={id:nid,title:'Новая страница',cat:'',rev:1,updated:now,items:[{t:'',h:true,l:0,c:false,n:false}],grid:body.grid||'none',local:true};
+    if(!LDB.put(d))return {error:'quota'};
+    return Object.assign({},d,{canEdit:true,isOwner:true,owner:'',share:[]});
+  }
+  if(a==='list'){
+    const l=await L_API(a,body,q),loc=LDB.metas();
+    if(Array.isArray(l))return l.concat(loc);
+    if(l&&l.error==='net')return (Array.isArray(BGLIST)?BGLIST.filter(p=>!p.local):[]).concat(loc);
+    return l;
+  }
+  return L_API(a,body,q);
+};
+const docBusy=id=>{const o=(id===S.id)?{dirty}:OPEN[id];return !!(o&&o.dirty)};
+async function docToLocal(p){
+  if(docBusy(p.id))return alert('Сначала сохраните документ (он открыт с несохранёнными правками).');
+  const d=await api('load',null,'&id='+encodeURIComponent(p.id));
+  if(!d||d.error)return alert('Не удалось прочитать документ');
+  if((d.items||[]).some(it=>it.img||(it.at&&it.at.n)))return alert('В документе есть фото или вложенные файлы — в локальном хранении они недоступны. Уберите их или оставьте документ на сервере.');
+  if(!confirm('Документ «'+p.title+'» будет перенесён на это устройство и удалён с сервера. Другие устройства его больше не увидят. Продолжить?'))return;
+  const now=Math.floor(Date.now()/1000),nd={id:'L_'+now+'_'+Math.random().toString(36).slice(2,6),title:d.title||p.title,cat:'',rev:1,updated:now,items:d.items,grid:d.grid||'',local:true};
+  if(!LDB.put(nd))return alert('Не хватило места в хранилище устройства');
+  const r=await api('delete',{id:p.id});
+  if(r&&r.error){LDB.del(nd.id);return alert('Не удалось удалить документ на сервере — перенос отменён')}
+  if(OPEN[p.id]||S.id===p.id)dropTab(p.id);
+  flash('Документ хранится только на устройстве');
+}
+async function docToServer(p){
+  if(docBusy(p.id))return alert('Сначала сохраните документ (он открыт с несохранёнными правками).');
+  const d=LDB.get(p.id);if(!d)return;
+  flash('Загрузка на сервер…');
+  const r=await L_API('docimport',{doc:{title:d.title,catName:'',grid:d.grid||'',updated:d.updated,items:d.items},files:{}});
+  if(!r||r.error||!r.id)return alert(r&&r.error==='net'?'Нет связи с сервером':'Не удалось загрузить документ на сервер');
+  LDB.del(p.id);if(OPEN[p.id]||S.id===p.id)dropTab(p.id);
+  flash('Документ перенесён на сервер — теперь его можно переместить в папку');
+}
 const isSharedDoc=p=>!!(p&&(p.shared||p.cat==='shared'));
 async function showDocs(mode,cb){
   dMode=mode||'open';dCb=cb||null;
   if(dMode==='open'&&!needEditor())return;
   const [l,cats]=await Promise.all([api('list'),api('cats')]);
-  const a=Array.isArray(l)?l:(Array.isArray(BGLIST)?BGLIST:[]),cs=Array.isArray(cats)?cats:(Array.isArray(CATS)?CATS:[]);CATS=cs;/*fix69: офлайн — список из памяти устройства*/
+  let a=Array.isArray(l)?l:(Array.isArray(BGLIST)?BGLIST:[]);if(dMode==='link')a=a.filter(p=>!p.local);const cs=Array.isArray(cats)?cats:(Array.isArray(CATS)?CATS:[]);CATS=cs;/*fix69: офлайн — список из памяти устройства*/
   const box=$('dl');box.textContent='';
   $('dh').textContent=dMode==='link'?'Выберите документ для ссылки':'Сохранённые документы';
   $('bCat').hidden=dMode==='link';$('bNewDoc').hidden=dMode==='link';/*fix70*/
   const folded=foldGet();
-  const groups=[{id:'',name:'Без категории'}].concat(cs).concat([{id:'shared',name:'Общие документы'}]);
+  const groups=[{id:'',name:'Без категории'}].concat(cs).concat([{id:'local',name:'На устройстве (Editor-OK)'},{id:'shared',name:'Общие документы'}]);
   groups.forEach(gr=>{
     const items=a.filter(p=>{
+      if(gr.id==='local')return !!p.local;
+      if(p.local)return false;
       if(gr.id==='shared')return isSharedDoc(p);
       return !isSharedDoc(p)&&catOf(p,cs)===gr.id;
     });
-    if(!items.length&&gr.id==='')return;
+    if(!items.length&&(gr.id===''||gr.id==='local'))return;
     const shut=folded[foldKey(gr.id)]!==false;
     const gh=el('div','gh'+(shut?' shut':''));
     gh.append(el('span','gtog','▶'),el('span','',gr.name+' ('+items.length+')'));
-    if(gr.id&&gr.id!=='shared'&&dMode==='open'){
+    if(gr.id&&gr.id!=='shared'&&gr.id!=='local'&&dMode==='open'){
       const ren=el('button','','✎');ren.title='Переименовать';
       ren.onclick=async e=>{e.stopPropagation();const n=prompt('Название категории',gr.name);if(!n||!n.trim())return;gr.name=n.trim();await api('catsave',{cats:cs});showDocs(dMode,dCb)};
       const del=el('button','','🗑');del.title='Удалить категорию (документы останутся)';
@@ -2237,6 +2364,8 @@ async function showDocs(mode,cb){
       };
       row.append(b);
       if(dMode==='open'&&!isSharedDoc(p)&&p.isOwner!==false){
+        const lcl=el('label','lc');lcl.title='Только локальное хранение: документ не синхронизируется с сервером';const lcb=el('input');lcb.type='checkbox';lcb.checked=!!p.local;lcl.append(lcb,document.createTextNode('Только локально'));
+        lcb.onchange=async()=>{if(lcb.checked)await docToLocal(p);else await docToServer(p);showDocs(dMode,dCb)};
         const mv=el('select');mv.title='Переместить в категорию';
         mv.add(new Option('Без категории',''));cs.forEach(c=>mv.add(new Option(c.name,c.id)));mv.value=catOf(p,cs);
         mv.onchange=async()=>{
@@ -2251,7 +2380,7 @@ async function showDocs(mode,cb){
           if(OPEN[p.id]||S.id===p.id)dropTab(p.id);
           showDocs(dMode,dCb);
         };
-        row.append(mv,x);
+        if(p.local)row.append(lcl,x);else row.append(lcl,mv,x);
       }
       wrap.append(row);
     });
@@ -2392,6 +2521,7 @@ $('slOff').onclick=async()=>{
   slShow('');flash('Доступ по ссылке отменён');
 };
 async function openShareModal(){
+  if(isLid(S.id))return flash('Локальный документ нельзя открыть для других');/*fix71*/
   if(!S.id||!isOwnerDoc(S))return;
   $('shQ').value='';$('shareFind').textContent='';
   const r=await api('share_get',null,'&id='+encodeURIComponent(S.id));
@@ -2821,6 +2951,7 @@ document.addEventListener('pointerdown',e=>{
 // ---- окно фото: выбор файла и размещение ----
 let imgRow=-1,imgNew='',imgBusy=false;
 function imgDlg(){
+  if(isLid(S.id))return flash('В локальных документах фото недоступны');/*fix71*/
   const it=S.items[cur];if(!it)return;
   imgRow=cur;imgNew='';imgBusy=false;
   const p=$('iPrev');
@@ -3130,7 +3261,7 @@ $('asv').onclick=e=>{if(e.target===$('asv'))$('asv').hidden=true};
 autoStart();
 
 // ---- автовыход на ПИН-код при бездействии ----
-let outMin=parseInt(LS('lists_out'))||0,outLast=Date.now();
+let outMin=0,outLast=Date.now();/*fix71: значение приходит из аккаунта (outSync)*/
 const OOPTS=[[1,'1 минута'],[5,'5 минут'],[10,'10 минут'],[15,'15 минут'],[30,'30 минут'],[60,'1 час'],[120,'2 часа']];
 const fmtMin=m=>m<60?m+' мин':(m%60?Math.floor(m/60)+' ч '+(m%60)+' мин':(m/60)+' ч');
 function outLabel(){
@@ -3155,7 +3286,7 @@ async function autoOut(){
   if(conflictNotes.length)alert(conflictNotes.join('\n\n'));
   location.replace('index.php?k=2');
 }
-setInterval(()=>{if(outMin&&!savingAll&&Date.now()-outLast>=outMin*60000)autoOut()},5000);
+setInterval(()=>{if(outMin&&ME.pinOn&&!savingAll&&Date.now()-outLast>=outMin*60000)autoOut()},5000);/*fix71: только при включённом ПИН-входе*/
 $('mOut').onclick=()=>{
   if(outMin){outMin=0;LS('lists_out','0');outLabel();flash('Автовыход выключен');return}
   const box=$('oOpts');box.textContent='';
@@ -3294,7 +3425,20 @@ function accOutFill(){/* fix70: автовыход на ПИН-код — в н�
   s.add(new Option('Своё время…','custom'));
   s.value=String(outMin||0);$('acOutCW').hidden=true;
 }
-function accOutSet(m){outMin=m;LS('lists_out',String(m));outLast=Date.now();outLabel();flash(m?'Автовыход включён: '+m+' мин':'Автовыход выключен')}
+async function accOutSet(m){
+  if(!ME.pinOn&&m){accOutFill();return alert('Сначала включите вход по ПИН-коду (галочка выше)')}
+  const r=await api('out_set',{min:m});
+  if(!r||r.error){accOutFill();return alert((r&&r.error&&r.error!=='net')?r.error:'Не удалось сохранить настройку: нет связи с сервером')}
+  outMin=m;LS('lists_out',String(m));outLast=Date.now();outLabel();flash(m?'Автовыход включён: '+m+' мин (на всех устройствах)':'Автовыход выключен')
+}
+/* fix71: настройка автовыхода хранится в аккаунте; подтягиваем при входе и периодически */
+async function outSync(){
+  if(GUIDE_MODE||!(ME&&ME.id>0))return;
+  const r=await api('out_get');
+  if(!r||r.error||r.ok!==true)return;
+  ME.pinOn=!!r.pinOn;outMin=r.pinOn?(r.min|0):0;LS('lists_out',String(outMin));outLabel();
+}
+setInterval(outSync,300000);
 $('acOut').onchange=()=>{const v=$('acOut').value;if(v==='custom'){$('acOutCW').hidden=false;$('acOutC').focus();return}$('acOutCW').hidden=true;accOutSet(+v)};
 $('acOutC').onchange=()=>{const m=Math.round(+$('acOutC').value);if(!(m>=1&&m<=1440))return alert('Время — от 1 минуты до 24 часов');accOutSet(m);accOutFill()};
 $('acPin').onchange=()=>setPinOn($('acPin').checked);
@@ -3988,6 +4132,7 @@ const atOnPick=async e=>{
   const f=e.target.files[0];e.target.value='';
   const tg=atTarget;atTarget=null;
   if(!f||!tg)return;
+  if(isLid(S.id))return flash('В локальных документах вложения недоступны');/*fix71*/
   if(f.size>AT_MAX){alert('Файл больше 25 МБ — добавить его нельзя.');return}
   let blob=f,nm=(f.name||'file').slice(0,120);
   if(/^image\//.test(f.type)&&f.type!=='image/gif'&&f.size>8*1024*1024){/*fix66: GIF не пережимаем — потеряется анимация*/blob=await shrink(f);nm=nm.replace(/\.[^.]*$/,'')+'.jpg'}
@@ -4057,7 +4202,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('atv').hidden){e.preventD
     let ok=true;
     try{ok=await saveAllDirty(true)}catch(e){ok=false}
     if(!ok&&!confirm('Не удалось сохранить изменения. Всё равно перейти в кабинет администратора?'))return;
-    location.href='index.php?p=admin';
+    location.href='index.php?p=admin&v='+encodeURIComponent(VIEW)+(window.EditorBridge?'&app=1':'');/*fix71: кабинет привязан к окну*/
   };
 })();
 
@@ -4098,6 +4243,7 @@ function hiddenState(d){const s=docState(d);s.openedBy=null;s.syncing=false;s.ca
 function visibleIds(){const v=PANES.filter(id=>OPEN[id]||id===S.id);if(S.id&&!v.includes(S.id))v.push(S.id);return v}
 // ---- состояние синхронизации документа для списка документов ----
 function docSyncInfo(p){
+  if(p.local||isLid(p.id))return {k:'ok',t:'только на устройстве'};/*fix71*/
   const o=(p.id===S.id)?{dirty}:OPEN[p.id];
   if(o&&o.dirty)return {k:'dirty',t:'не сохранено'};
   if(SYNCING.has(p.id))return {k:'sync',t:'синхронизация '+Math.round(SYNCP[p.id]||0)+'%'};/*fix69*/
@@ -4413,6 +4559,7 @@ async function guideExit(withSave){
   if(GUIDE_MODE){if(DEMO)demoBoot();else guideBoot();return}/*fix60*/
   setTimeout(demoDraftOffer,5000);/*fix68*/
   startDocs();/*fix69*/
+  outSync();/*fix71*/
   syncT0=Date.now();
   BG.n++;
   let drawn=false;

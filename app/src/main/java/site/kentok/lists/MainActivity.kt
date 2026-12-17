@@ -146,8 +146,11 @@ class MainActivity : ComponentActivity() {
         val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         val col = android.graphics.Color.parseColor(if (night) "#0F172A" else "#F4F5F7")
-        window.statusBarColor = col
-        window.navigationBarColor = col
+        @Suppress("DEPRECATION") // на Android 15+ с edge-to-edge цвет задаёт фон окна, на старых — эти свойства
+        run {
+            window.statusBarColor = col
+            window.navigationBarColor = col
+        }
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !night
             isAppearanceLightNavigationBars = !night

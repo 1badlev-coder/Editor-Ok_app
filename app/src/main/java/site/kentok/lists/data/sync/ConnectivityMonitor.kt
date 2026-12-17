@@ -23,7 +23,7 @@ class ConnectivityMonitor(
     private val api: ApiClient,
     private val scope: CoroutineScope
 ) {
-    private val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val cm = context.getSystemService(ConnectivityManager::class.java)
     private val _online = MutableStateFlow(false)
     val online: StateFlow<Boolean> = _online.asStateFlow()
 
