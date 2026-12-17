@@ -372,7 +372,10 @@ __APP_DL_CSS__
 #sync #syncTxt{margin:0;min-height:0;font-size:12px;line-height:1.25;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #sync #syncTime{display:none}
 /* статус синхронизации документа в списке */
-.doc .lc{font-size:11px;white-space:nowrap;display:flex;align-items:center;gap:3px;color:#334155;cursor:pointer}
+.doc .dcol{/*fix72*/display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:none;max-width:84px}
+.doc .lc{font-size:10px;line-height:1.15;white-space:normal;display:flex;align-items:flex-start;gap:3px;color:#334155;cursor:pointer;text-align:left}
+.doc .lc input{margin:1px 0 0;flex:none}
+@media(max-width:520px){.doc{flex-wrap:wrap}.doc .dn{flex:1 1 100%}.doc select{flex:1 1 0;max-width:none;min-width:0}}
 .doc .dsync{display:inline-block;font-size:10px;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e2e8f0;color:#334155;white-space:nowrap}
 .doc .dsync.ok{background:#dcfce7;color:#166534}
 .doc .dsync.sync{background:#dbeafe;color:#1e40af}
@@ -2380,7 +2383,7 @@ async function showDocs(mode,cb){
           if(OPEN[p.id]||S.id===p.id)dropTab(p.id);
           showDocs(dMode,dCb);
         };
-        if(p.local)row.append(lcl,x);else row.append(lcl,mv,x);
+        const dcol=el('div','dcol');dcol.append(x,lcl);if(p.local)row.append(dcol);else row.append(mv,dcol);
       }
       wrap.append(row);
     });
