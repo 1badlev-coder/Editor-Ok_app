@@ -13,8 +13,8 @@ android {
         applicationId = "site.kentok.lists"
         minSdk = 26
         targetSdk = 36
-        versionCode = 34
-        versionName = "2.13.0"
+        versionCode = 35
+        versionName = "2.13.1"
         buildConfigField("String", "BASE_URL", "\"https://editor-ok.kent-ok.site/\"")
     }
 
