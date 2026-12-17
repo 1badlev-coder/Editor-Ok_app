@@ -14,7 +14,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 35
-        versionName = "2.13.1"
+        versionName = "2.14.0"
         buildConfigField("String", "BASE_URL", "\"https://editor-ok.kent-ok.site/\"")
     }
 

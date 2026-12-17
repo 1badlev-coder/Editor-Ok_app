@@ -742,6 +742,7 @@ function t(k){return (L&&L[k])||(I18N.ru[k])||k}
 const _fetch=window.fetch.bind(window);
 window.fetch=(u,o)=>{o=o||{};o.headers=Object.assign({'X-View':VIEW},o.headers||{});if(typeof u==='string'&&u.indexOf('api=')>=0)u+='&v='+encodeURIComponent(VIEW);return _fetch(u,o)};
 const $=id=>document.getElementById(id);
+let SLINK_PENDING='';try{const hm=/[#&]s=([a-f0-9]{32})/.exec(location.hash||'');if(hm&&!DEMO)SLINK_PENDING=hm[1]}catch(e){}/*fix73*/
 try{if(!DEMO)history.replaceState(null,'','index.php')}catch(e){}/*fix68*/
 // чистка кэша страницы при входе
 (async()=>{try{
@@ -4422,7 +4423,7 @@ function guideApi(a,body,q){
   return Promise.resolve({ok:true});
 }
 /* fix68: демо-редактор без регистрации — данные только на этом устройстве (в браузере) */
-const DKEY='eo_demo_v1';let demoT=null,DSHARED=false;
+const DKEY='eo_demo_v1';let demoT=null,DSHARED=false,SLTOK='';
 function demoRead(){try{const j=JSON.parse(localStorage.getItem(DKEY)||'null');return(j&&Array.isArray(j.items))?j:null}catch(e){return null}}
 function demoStore(){
   clearTimeout(demoT);demoT=null;
@@ -4442,7 +4443,7 @@ function demoApply(d){
 function demoAuth(why){/*fix69: сразу на страницу входа (в приложении — на экран входа)*/
   demoStore();
   try{if(window.EditorBridge&&typeof EditorBridge.onLogout==='function'){EditorBridge.onLogout();return}}catch(e){}
-  leaving=true;location.href='index.php?back=demo';
+  leaving=true;location.href=(DSHARED&&SLTOK)?'index.php?s='+SLTOK+'&go=1':'index.php?back=demo';/*fix73*/
 }
 function demoSaveDlg(){demoStore();$('demoov').hidden=false}
 async function demoDocx(){
@@ -4488,7 +4489,7 @@ function demoBoot(){
   document.body.classList.add('dmode');
   ME.nick='Гость';const fn=$('fNick');fn.textContent='Гость — войти';fn.style.cursor='pointer';fn.onclick=()=>demoAuth();
   $('top').inert=false;document.querySelector('main').inert=false;
-  const shd=GUIDE_DOC&&GUIDE_DOC.shared;DSHARED=!!shd;
+  const shd=GUIDE_DOC&&GUIDE_DOC.shared;DSHARED=!!shd;SLTOK=(shd&&shd.tok)||'';
   demoApply(shd?{title:shd.title,grid:shd.grid,items:shd.items}:(demoRead()||{title:'Новый документ',items:[{}]}));
   const g=$('gEd');g.hidden=false;
   g.innerHTML='<b class="gtag">'+(DSHARED?'Документ по ссылке: правки на сайте не сохраняются':'Демо: текст хранится только на этом устройстве')+'</b><button id="dOpen" class="gbtn" type="button">Открыть .edOk</button><button id="dSave" class="gbtn p" type="button">Сохранить…</button><button id="dLogin" class="gbtn" type="button">Войти</button>';
@@ -4518,10 +4519,11 @@ function demoBoot(){
   addEventListener('pagehide',demoStore);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)demoStore()});
   demoBeacon();
+  if(DSHARED&&SLTOK)sharedBanner(SLTOK);else appPromo();/*fix73*/
 }
 /* fix69: при открытии сайта и приложения сразу открывается страница «Сохранённые документы» (папки и документы, у каждого — уровень синхронизации) */
 async function startDocs(){
-  if(GUIDE_MODE||!(ME&&ME.id>0))return;
+  if(GUIDE_MODE||!(ME&&ME.id>0)||SLINK_PENDING)return;/*fix73*/
   for(let i=0;i<48&&!(BGLIST&&BGLIST.length);i++)await sleep57(250);
   if(!BGLIST||!BGLIST.length)return;
   if(!$('docs').hidden)return;
@@ -4558,8 +4560,112 @@ async function guideExit(withSave){
   leaving=true;dirty=false;try{setDirty(false);OPEN.guide.dirty=false}catch(e){}
   location.href='index.php?p=admin';
 }
+/* fix73: документ по ссылке — после входа копируется в папку «Документы по ссылке» и открывается */
+async function slinkOpen(tok){
+  if(!tok||!(ME&&ME.id>0))return false;
+  flash('Открываем документ по ссылке…');
+  let r=null;try{r=await api('slink_import',{token:tok})}catch(e){}
+  if(!r||r.error){alert((r&&r.error&&r.error!=='net')?r.error:'Не удалось открыть документ по ссылке. Проверьте связь и откройте ссылку ещё раз.');return false}
+  try{const l=await api('list');if(Array.isArray(l))BGLIST=l;const c=await api('cats');if(Array.isArray(c))CATS=c}catch(e){}
+  try{$('docs').hidden=true}catch(e){}
+  await openById(r.id);
+  flash(r.existing?'Документ по ссылке открыт':'Документ сохранён в папку «Документы по ссылке»');
+  return true;
+}
+window.eoSlink=tok=>{slinkOpen(String(tok||'')).catch(()=>{})};
+function sharedBanner(tok){
+  let nick='';try{nick=localStorage.getItem('eo_known')||''}catch(e){}
+  const b=document.createElement('div');b.id='slBanner';
+  b.style.cssText='position:fixed;left:8px;right:8px;bottom:52px;z-index:30;background:#0f172a;color:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 6px 24px #0006;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;max-width:640px;margin:0 auto';
+  const tx=document.createElement('div');tx.style.cssText='flex:1 1 220px;font-size:14px;line-height:1.35';
+  tx.textContent=nick?('Вы уже входили на сайт как «'+nick+'». Войдите, чтобы открыть этот документ в редакторе: он сохранится в папке «Документы по ссылке».'):'Чтобы сохранить документ у себя и редактировать, войдите или зарегистрируйтесь: он сохранится в папке «Документы по ссылке».';
+  const bt=document.createElement('button');bt.type='button';bt.textContent=nick?'Войти и открыть':'Войти';
+  bt.style.cssText='flex:none;white-space:nowrap;background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;cursor:pointer';bt.onclick=()=>demoAuth();
+  const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Закрыть');
+  x.style.cssText='flex:none;background:transparent;color:#fff;border:1px solid #475569;border-radius:10px;padding:8px 11px;font:inherit;cursor:pointer';x.onclick=()=>b.remove();
+  b.append(tx,bt,x);document.body.appendChild(b);
+}
+function appPromo(){
+(function(){
+  try{if(/EditorOkApp/.test(navigator.userAgent))return;if(localStorage.getItem('eo_noapp')==='1')return}catch(e){}
+  if(window.__promoShown)return;window.__promoShown=1;
+  function sz(n){n=parseInt(n,10)||0;return n>=1048576?(n/1048576).toFixed(1)+' МБ':(Math.max(1,Math.round(n/1024))+' КБ')}
+  function mk(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
+  setTimeout(function(){
+    fetch('index.php?apps=1').then(function(r){return r.json()}).then(function(j){
+      var a=(j&&j.list)||[];if(!a.length||document.getElementById('promoov'))return;
+      var o=mk('div','appov');o.id='promoov';
+      var bx=mk('div','appbox');bx.style.textAlign='center';
+      var hd=mk('div','sh');hd.style.cssText='display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px;text-align:left';
+      var tt=mk('b',null,'Приложение Editor-Ok для Android');tt.style.fontSize='17px';
+      var x=mk('button','btn sm','✕');x.type='button';x.setAttribute('aria-label','Закрыть');x.style.flex='none';
+      hd.appendChild(tt);hd.appendChild(x);bx.appendChild(hd);
+      var p=mk('div',null,'Удобнее работать в приложении: документы доступны без сети, вход по ПИН-коду, открытие ссылок на документы.');
+      p.style.cssText='font-size:14px;color:#475569;text-align:left;margin-bottom:6px';bx.appendChild(p);
+      var l=mk('div','applist');
+      a.forEach(function(it){
+        var r=mk('a','btn');r.href='index.php?apk='+encodeURIComponent(it.id);
+        r.appendChild(document.createTextNode('Скачать APK'+(it.name?' — '+it.name:'')));
+        if(it.size){r.appendChild(mk('small',null,sz(it.size)))}
+        l.appendChild(r);
+      });
+      bx.appendChild(l);
+      var lb=mk('label');lb.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;font-size:14px;color:#334155;cursor:pointer';
+      var cb=document.createElement('input');cb.type='checkbox';cb.id='promoNo';
+      lb.appendChild(cb);lb.appendChild(document.createTextNode('Больше не показывать'));
+      bx.appendChild(lb);o.appendChild(bx);document.body.appendChild(o);
+      function close(){try{if(cb.checked)localStorage.setItem('eo_noapp','1')}catch(e){}o.parentNode&&o.parentNode.removeChild(o);document.removeEventListener('keydown',kd)}
+      function kd(e){if(e.key==='Escape')close()}
+      x.onclick=close;o.onclick=function(e){if(e.target===o)close()};document.addEventListener('keydown',kd);
+    }).catch(function(){});
+  },700);
+})();
+
+}
+(function(){
+  if(window.__eyeInit)return;window.__eyeInit=1;
+  var st=document.createElement('style');
+  st.textContent='.pwx{position:relative;min-width:0}.pwx>input{padding-right:42px!important;box-sizing:border-box}'
+   +'.pwb{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:32px;height:32px;display:flex;align-items:center;justify-content:center;padding:0;margin:0;border:0;background:transparent;color:#64748b;cursor:pointer;border-radius:8px;box-shadow:none}'
+   +'.pwb:hover,.pwb:focus-visible{color:#1d4ed8;background:rgba(100,116,139,.15);outline:none}.pwb svg{display:block;pointer-events:none}';
+  document.head.appendChild(st);
+  var A='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  var OPEN=A+'<path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var SHUT=A+'<path d="M2 10c2.4 4.6 6.2 6.5 10 6.5s7.6-1.9 10-6.5"/><path d="M12 16.5V20M6.2 14.8 4.4 17.6M17.8 14.8l1.8 2.8"/></svg>';
+  function add(i){
+    if(!i||i.dataset.eye||i.type!=='password'||(i.maxLength>0&&i.maxLength<=2)||i.hasAttribute('data-noeye'))return;
+    i.dataset.eye='1';
+    var cs=getComputedStyle(i),w=document.createElement('span');w.className='pwx';
+    var inl=cs.display==='inline'||cs.display==='inline-block';
+    w.style.display=inl?'inline-block':'block';
+    if(cs.flex&&cs.flex!=='0 1 auto')w.style.flex=cs.flex;
+    if(cs.margin)w.style.margin=cs.margin;
+    if(inl&&i.style.width)w.style.width=i.style.width;
+    if(cs.maxWidth&&cs.maxWidth!=='none')w.style.maxWidth=cs.maxWidth;
+    i.style.margin='0';i.style.width='100%';
+    i.parentNode.insertBefore(w,i);w.appendChild(i);
+    var b=document.createElement('button');b.type='button';b.className='pwb';b.tabIndex=-1;
+    b.title='Показать пароль';b.setAttribute('aria-label','Показать пароль');b.innerHTML=SHUT;
+    b.addEventListener('mousedown',function(e){e.preventDefault()});
+    b.addEventListener('click',function(e){
+      e.preventDefault();e.stopPropagation();
+      var vis=i.type==='password';i.type=vis?'text':'password';
+      b.innerHTML=vis?OPEN:SHUT;
+      b.title=vis?'Скрыть пароль':'Показать пароль';b.setAttribute('aria-label',b.title);
+      try{i.focus()}catch(x){}
+    });
+    w.appendChild(b);
+  }
+  var tm=0;
+  function scan(){tm=0;var l=document.querySelectorAll('input[type=password]');for(var k=0;k<l.length;k++)add(l[k])}
+  function later(){if(!tm)tm=setTimeout(scan,60)}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
+  try{new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
+})();
+
 (async()=>{
   if(GUIDE_MODE){if(DEMO)demoBoot();else guideBoot();return}/*fix60*/
+  try{if(ME&&ME.id>0&&ME.nick)localStorage.setItem('eo_known',ME.nick)}catch(e){}/*fix73*/
   setTimeout(demoDraftOffer,5000);/*fix68*/
   startDocs();/*fix69*/
   outSync();/*fix71*/
@@ -4597,6 +4703,7 @@ async function guideExit(withSave){
     if(!drawn&&!S.id)showEmpty();
   }finally{
     BG.n--;syncHide();refreshBadges();
+    if(SLINK_PENDING){const tk=SLINK_PENDING;SLINK_PENDING='';slinkOpen(tk).then(ok=>{if(!ok)startDocs()}).catch(()=>{})}/*fix73*/
   }
 })();
 if($('gSX'))$('gSX').onclick=()=>guideExit(true);if($('gEX'))$('gEX').onclick=()=>guideExit(false);/*fix60,fix68*/

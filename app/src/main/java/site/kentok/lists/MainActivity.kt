@@ -68,6 +68,22 @@ class MainActivity : ComponentActivity() {
     private val keepSystemSplash = AtomicBoolean(true)
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
+    /** Токен ссылки на документ, с которой открыто приложение (32 hex), пока документ не открыт в редакторе. */
+    private var pendingLink by mutableStateOf<String?>(null)
+
+    private fun linkToken(i: android.content.Intent?): String? {
+        val u = i?.data ?: return null
+        if (u.host?.equals("editor-ok.kent-ok.site", ignoreCase = true) != true) return null
+        val t = u.getQueryParameter("s") ?: return null
+        return if (Regex("^[a-f0-9]{32}$").matches(t)) t else null
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        linkToken(intent)?.let { pendingLink = it }
+    }
+
     private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val cb = filePathCallback
         filePathCallback = null
@@ -185,6 +201,7 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen()
         splash.setKeepOnScreenCondition { keepSystemSplash.get() }
         super.onCreate(savedInstanceState)
+        pendingLink = linkToken(intent)
         enableEdgeToEdge()
         applySystemBars()
         setContent {
@@ -220,6 +237,10 @@ class MainActivity : ComponentActivity() {
                 val overlayStartedAt = state.loadStartedAtMs
 
                 LaunchedEffect(state.screen) { if (state.screen == AppScreen.WORK) vm.clearDemoBack() }
+                // ссылка на документ без входа: показываем документ, вход — по кнопке на странице
+                LaunchedEffect(pendingLink, state.screen, state.demoBack) {
+                    if (pendingLink != null && state.screen == AppScreen.LOGIN && !state.demoBack) vm.openDemo()
+                }
 
                 LaunchedEffect(state.message) {
                     val m = state.message ?: return@LaunchedEffect
@@ -325,7 +346,8 @@ class MainActivity : ComponentActivity() {
                                     cookies = emptyList(),
                                     onKicked = {},
                                     onLogout = vm::demoToLogin,
-                                    demo = true
+                                    demo = true,
+                                    slink = pendingLink
                                 )
                                 AppScreen.WORK -> {
                                     if (editorReady) {
@@ -339,7 +361,9 @@ class MainActivity : ComponentActivity() {
                                             onLogout = vm::logout,
                                             onProgress = vm::onWebProgress,
                                             onShellCached = vm::onEditorShellCached,
-                                            onFileChooser = { cb, params -> openImageChooser(cb, params) }
+                                            onFileChooser = { cb, params -> openImageChooser(cb, params) },
+                                            slink = pendingLink,
+                                            onSlinkUsed = { pendingLink = null }
                                         )
                                     }
                                 }

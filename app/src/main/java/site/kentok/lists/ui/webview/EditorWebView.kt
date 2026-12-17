@@ -41,6 +41,8 @@ fun EditorWebView(
     onShellCached: () -> Unit = {},
     onFileChooser: ((ValueCallback<Array<Uri>>?, WebChromeClient.FileChooserParams?) -> Boolean)? = null,
     demo: Boolean = false,
+    slink: String? = null,
+    onSlinkUsed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -53,6 +55,13 @@ fun EditorWebView(
     LaunchedEffect(sessionEpoch, viewId) {
         delay(4_000)
         onProgress(100)
+    }
+
+    LaunchedEffect(slink, demo) {
+        if (!demo && slink != null) {
+            delay(10_000)
+            onSlinkUsed()
+        }
     }
 
     key(sessionEpoch, viewId) {
@@ -136,17 +145,27 @@ fun EditorWebView(
                     injectCookies(base, cookies)
                     onProgress(10)
                     val v = viewId.trim()
-                    val target = if (demo) {
+                    val target0 = if (demo && slink != null) {
+                        "${base}index.php?s=$slink&app=1"
+                    } else if (demo) {
                         "${base}index.php?app=1&demo=1"
                     } else if (v.isNotBlank()) {
                         "${base}index.php?app=1&v=${java.net.URLEncoder.encode(v, "UTF-8")}"
                     } else {
                         "${base}index.php?app=1"
                     }
+                    val target = target0 + (if (!demo && slink != null) "#s=$slink" else "")
+                    if (!demo) tag = slink
                     loadUrl(target)
                 }
             },
-            update = { }
+            update = { wv ->
+                val s = slink
+                if (!demo && s != null && wv.tag != s) {
+                    wv.tag = s
+                    wv.evaluateJavascript("window.eoSlink&&window.eoSlink('$s')", null)
+                }
+            }
         )
     }
 }
