@@ -368,14 +368,15 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
+                            // v2.15.0: в редакторе индикации синхронизации нет — уровень виден по цвету кнопки сохранения
                             SyncOverlay(
-                                visible = overlayVisible,
+                                visible = overlayVisible && state.screen != AppScreen.WORK,
                                 percent = overlayPct,
                                 label = overlayLabel,
                                 startedAtMs = overlayStartedAt
                             )
                             // Угол: % и время после появления редактора
-                            if (state.screen == AppScreen.WORK && editorReady &&
+                            if (false && state.screen == AppScreen.WORK && editorReady &&
                                 !overlayVisible && state.bgSyncPercent != null
                             ) {
                                 SyncCornerBadge(
