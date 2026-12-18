@@ -609,6 +609,7 @@ Ctrl+S — сохранить
   <div class="sh"><b>Устройства с авторизацией</b><button id="dvClose" data-ic="x"></button></div>
   <div class="dvlist" id="dvList"></div>
   <div class="ferr" id="dvErr"></div>
+  <div style="margin-top:10px"><button id="dvAll" type="button" class="danger">Выйти на всех устройствах</button></div>
 </div></div>
 <div class="ov" id="delov" hidden><div class="sheet">
   <div class="sh"><b>Удаление аккаунта</b><button id="dlClose" data-ic="x"></button></div>
@@ -1169,8 +1170,14 @@ function numMark(num,it,docId,can){
   const tog=()=>{
     if(Date.now()-last<900)return;last=Date.now();
     if(!can)return flash('Документ только для чтения');
-    focusPane(docId);it.x=!it.x;if(!it.x)delete it.x;setDirty(true);render();
-    flash(it.x?'Строка отмечена зелёным: в копирование и сохранение в файл не попадёт':'Отметка снята');
+    focusPane(docId);
+    /* fix75: отметка родителя распространяется на всех его потомков */
+    const v=!it.x,a=S.items,k=a.indexOf(it);let n=1;
+    const setx=o=>{if(v)o.x=true;else delete o.x};
+    setx(it);
+    if(k>=0){const l=a[k].l||0;for(let j=k+1;j<a.length&&(a[j].l||0)>l;j++){setx(a[j]);n++}}
+    setDirty(true);render();
+    flash(v?(n>1?'Отмечено строк: '+n+' — в копирование и сохранение в файл не попадут':'Строка отмечена зелёным: в копирование и сохранение в файл не попадёт'):(n>1?'Отметка снята со строк: '+n:'Отметка снята'));
   };
   num.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();tog()});
   let lp=null,sx=0,sy=0;
@@ -3693,6 +3700,12 @@ async function dvLoad(){
 }
 $('acDev').onclick=()=>{dvTry=0;$('dvList').textContent='';$('dvErr').textContent='';$('devov').hidden=false;dvLoad()};
 $('dvClose').onclick=()=>{$('devov').hidden=true};
+$('dvAll').onclick=async()=>{
+  if(!confirm('Выйти на всех устройствах, кроме этого? На остальных устройствах нужно будет войти заново.'))return;
+  const b=$('dvAll');b.disabled=true;const q=await api('devout_all',{});b.disabled=false;
+  if(q&&q.error){$('dvErr').textContent=q.error==='net'?'Нет связи с сервером':q.error;return}
+  $('dvErr').textContent='';flash(q.n?'Выход выполнен на устройствах: '+q.n:'Других устройств с авторизацией нет');dvLoad();
+};
 $('devov').onclick=e=>{if(e.target===$('devov'))$('devov').hidden=true};
 $('acDel').onclick=()=>{$('dlNick').textContent=ME.nick;$('dlPw').value='';$('dlErr').textContent='';$('delov').hidden=false;setTimeout(()=>$('dlPw').focus(),50)};
 $('dlCancel').onclick=$('dlClose').onclick=()=>{$('delov').hidden=true};
