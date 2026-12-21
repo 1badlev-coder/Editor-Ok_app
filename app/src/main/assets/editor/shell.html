@@ -400,6 +400,14 @@ body.nocx .cxbtn{display:none}
 .gdo{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;margin-top:8px;font-size:15px;cursor:pointer}
 .gdo input{width:18px;height:18px;margin:0}
 .gdo:hover{background:#f1f5f9}
+#encov,#encpw{z-index:40}
+.encf{display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:14px;color:#475569}
+.encf input{font:inherit;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px}
+.encm{position:fixed;z-index:60;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 6px 22px #0004;padding:4px}
+.encm label{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:10px 14px;cursor:pointer;font-size:15px}
+.encm input{width:20px;height:20px}
+.ehb{background:none;border:0;color:#2563eb;font:inherit;font-size:14px;cursor:pointer;padding:6px 0;text-align:left}
+.eht{background:#f1f5f9;border-radius:8px;padding:8px 10px;font-size:14px;white-space:pre-wrap;word-break:break-word}
 .dvlist{display:flex;flex-direction:column;gap:10px;margin-top:8px}
 .dv{border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
 .dv.cur{border-color:#2563eb;background:#eff6ff}
@@ -610,6 +618,27 @@ Ctrl+S — сохранить
   <div class="dvlist" id="dvList"></div>
   <div class="ferr" id="dvErr"></div>
   <div style="margin-top:10px"><button id="dvAll" type="button" class="danger">Выйти на всех устройствах</button></div>
+</div></div>
+<div class="ov" id="encov" hidden><div class="sheet">
+  <div class="sh"><b>Шифрование документа</b><button id="encClose" data-ic="x"></button></div>
+  <div id="encDocName" class="hint"></div>
+  <label class="encf">Ник для расшифровки (из учётной записи)<input id="encNick" readonly></label>
+  <label class="encf">Подсказка к паролю<input id="encHint" maxlength="120" placeholder="Напоминание, которое покажется при вводе пароля" autocomplete="off"></label>
+  <label class="encf">Пароль<input id="encP1" type="password" autocomplete="new-password"></label>
+  <label class="encf">Повторите пароль<input id="encP2" type="password" autocomplete="new-password"></label>
+  <div class="ferr" id="encErr"></div>
+  <p class="hint" style="font-size:13px;color:#64748b;margin:8px 0 0">Пароль нигде не хранится. Если его забыть, документ не восстановить. Подсказку увидит каждый, у кого есть доступ к документу.</p>
+  <div style="display:flex;gap:8px;margin-top:12px"><button id="encOk" class="primary">Зашифровать</button><button id="encCancel">Отмена</button></div>
+</div></div>
+<div class="ov" id="encpw" hidden><div class="sheet">
+  <div class="sh"><b id="epTitle">Документ зашифрован</b><button id="epClose" data-ic="x"></button></div>
+  <div id="epName" class="hint"></div>
+  <label class="encf">Ник<input id="epNick" readonly></label>
+  <label class="encf">Пароль<input id="epPw" type="password" autocomplete="off"></label>
+  <button id="epHintBtn" type="button" class="ehb">Подсказка ▾</button>
+  <div id="epHint" class="eht" hidden></div>
+  <div class="ferr" id="epErr"></div>
+  <div style="display:flex;gap:8px;margin-top:12px"><button id="epOk" class="primary">Открыть</button><button id="epCancel">Отмена</button></div>
 </div></div>
 <div class="ov" id="delov" hidden><div class="sheet">
   <div class="sh"><b>Удаление аккаунта</b><button id="dlClose" data-ic="x"></button></div>
@@ -2024,7 +2053,7 @@ const docState=d=>({
   id:d.id,title:d.title||'',cat:d.cat||'',rev:d.rev||0,updated:d.updated||0,
   canEdit:d.canEdit!==false,isOwner:!!d.isOwner,ownerNick:d.ownerNick||'',
   openedBy:d.openedBy||null,access:d.access||(d.isOwner?'owner':'view'),
-  share:Array.isArray(d.share)?d.share:[],grid:d.grid||'',pc:d.pc?1:0,
+  share:Array.isArray(d.share)?d.share:[],grid:d.grid||'',pc:d.pc?1:0,enc:d.enc||null,
   items:(d.items&&d.items.length?d.items:[{}]).map(o=>mk(o.h?o:Object.assign({},o,{t:esc(o.t||'')})))
 });
 function applyPaneAcl(p,st){
@@ -2060,7 +2089,7 @@ function saveDoc(st){
   const run=saveQ.then(async()=>{
     if(!canEditDoc(st))return 'readonly';
     const r=await api(GUIDE_MODE?'guide_save':'save',st);
-    if(r&&r.ok){st.rev=r.rev;if(r.updated)st.updated=r.updated;else st.updated=Math.floor(Date.now()/1000);docLockTouch(st.id);try{const sn=JSON.parse(JSON.stringify(st));delete sn.syncing;delete sn.openedBy;if(!isLid(st.id))offPutDoc(sn)}catch(e){}return 'ok'}
+    if(r&&r.ok){st.rev=r.rev;if(r.updated)st.updated=r.updated;else st.updated=Math.floor(Date.now()/1000);docLockTouch(st.id);try{const sn=JSON.parse(JSON.stringify(st));delete sn.syncing;delete sn.openedBy;if(!isLid(st.id))offPutDoc(st.enc?await encPack(sn):sn)}catch(e){}return 'ok'}
     if(r&&r.error==='conflict')return 'conflict';
     if(r&&r.error==='opened'){st.openedBy=r.openedBy||st.openedBy;st.canEdit=false;return 'opened'}
     if(r&&r.error==='forbidden'){st.canEdit=false;return 'readonly'}
@@ -2118,7 +2147,8 @@ async function openById(id){
   if(!needEditor())return;
   if(OPEN[id]||id===S.id)return activate(id);
   const d=await api('load',null,'&id='+encodeURIComponent(id)+'&open=1');/*fix55*/
-  d.error?alert('Документ не найден (возможно, удалён)'):loadPage(d);
+  if(d.error==='cancel')return;
+  d.error==='locked'?alert('Не удалось расшифровать документ'):d.error?alert('Документ не найден (возможно, удалён)'):loadPage(d);
 }
 /* fix63: при создании документа — окно выбора линий (по умолчанию все) */
 function gridAsk(){
@@ -2238,7 +2268,7 @@ const LDB={
     try{localStorage.removeItem(LPF()+'d:'+id);this.setIds(this.ids().filter(x=>x!==id))}catch(e){}
     lunmirror(id);
   },
-  metas(){return this.ids().map(id=>this.get(id)).filter(Boolean).map(d=>({id:d.id,title:d.title,cat:'',updated:d.updated,rev:d.rev,isOwner:true,canEdit:true,local:true}))}
+  metas(){return this.ids().map(id=>this.get(id)).filter(Boolean).map(d=>({id:d.id,title:d.title,cat:'',updated:d.updated,rev:d.rev,isOwner:true,canEdit:true,local:true,enc:!!d.enc}))}
 };
 /* имена файлов в папке Editor-OK: имя_документа.edOk */
 const lfnGet=()=>{try{return JSON.parse(LS(LPF()+'fn')||'{}')}catch(e){return {}}};
@@ -2279,7 +2309,7 @@ async function lfRemove(n){
 function lmirror(d){
   try{
     const m=lfnGet(),nn=lfName(d),old=m[d.id];
-    const body=JSON.stringify({format:'edOk',version:1,app:'Editor-Ok',nick:(ME&&ME.nick)||'',saved:new Date().toISOString(),doc:{title:d.title,catName:'',grid:d.grid||'',updated:d.updated,items:d.items},files:{}});
+    const body=JSON.stringify({format:'edOk',version:1,app:'Editor-Ok',nick:(ME&&ME.nick)||'',saved:new Date().toISOString(),doc:{title:d.title,catName:'',grid:d.grid||'',updated:d.updated,items:d.items,enc:d.enc||undefined},files:{}});
     if(old&&old!==nn)lfRemove(old);
     m[d.id]=nn;lfnSet(m);lfWrite(nn,body);
   }catch(e){}
@@ -2297,6 +2327,7 @@ api=async function(a,body,q){
     if(a==='save'){
       const d=LDB.get(id)||{id:id,rev:1};
       d.title=String(body.title||'Без названия');d.items=body.items;d.grid=body.grid||d.grid||'';
+      if(body.enc)d.enc=body.enc;else delete d.enc;/*fix77*/
       d.rev=(d.rev||1)+1;d.updated=Math.floor(Date.now()/1000);d.cat='';d.local=true;
       if(!LDB.put(d))return {error:'quota'};
       return {ok:true,rev:d.rev,updated:d.updated};
@@ -2318,8 +2349,233 @@ api=async function(a,body,q){
   }
   return L_API(a,body,q);
 };
+/* fix77: шифрование документов (AES-GCM в браузере; ключ документа оборачивается паролем отдельно для каждого пользователя с доступом) */
+const ENCK={};   /* соль документа -> ключ документа (только в памяти) */
+const ENC_ITER=150000;
+const u8b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const b64u8=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+const encTxt=new TextEncoder(),encDec=new TextDecoder();
+async function encSid(ident){const h=await crypto.subtle.digest('SHA-256',encTxt.encode(String(ident).trim().toLowerCase()));return Array.from(new Uint8Array(h).slice(0,6)).map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function encKek(pw,salt,ident){
+  const km=await crypto.subtle.importKey('raw',encTxt.encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:encTxt.encode(salt+':'+String(ident).trim().toLowerCase()),iterations:ENC_ITER,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function encWrap(dek,pw,salt,ident){
+  const kek=await encKek(pw,salt,ident),raw=await crypto.subtle.exportKey('raw',dek),iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},kek,raw));
+  const o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return u8b64(o);
+}
+/* ключ документа по паролю: пробуем слоты ника и почты текущей учётной записи */
+async function encUnwrap(enc,pw){
+  const ids=[ME.nick,ME.email].filter(Boolean);let found=false;
+  for(const idn of ids){
+    const w=enc.slots&&enc.slots[await encSid(idn)];if(!w)continue;found=true;
+    try{
+      const o=b64u8(w),kek=await encKek(pw,enc.salt,idn);
+      const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:o.slice(0,12)},kek,o.slice(12));
+      return await crypto.subtle.importKey('raw',raw,'AES-GCM',true,['encrypt','decrypt']);
+    }catch(e){}
+  }
+  throw new Error(found?'bad':'noslot');
+}
+async function encDecItems(key,enc){
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64u8(enc.iv)},key,b64u8(enc.ct));
+  const items=JSON.parse(encDec.decode(pt));
+  if(!Array.isArray(items)||!items.length)return [{t:'',h:true,l:0}];
+  items.forEach(it=>{if(it&&it.h&&typeof it.t==='string')it.t=clean(it.t)});/* зашифрованный текст сервер не чистит — чистим здесь */
+  return items;
+}
+async function encCreate(pw,hint,idents){
+  const salt=u8b64(crypto.getRandomValues(new Uint8Array(16))),dek=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+  const slots={};
+  for(const idn of idents){if(!idn)continue;const sid=await encSid(idn);if(!slots[sid])slots[sid]=await encWrap(dek,pw,salt,idn)}
+  ENCK[salt]=dek;return {v:1,salt,hint:hint||'',slots};
+}
+async function encPack(body){
+  const e=body.enc,key=e&&ENCK[e.salt];if(!key)throw new Error('enckey');
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encTxt.encode(JSON.stringify(body.items||[]))));
+  return Object.assign({},body,{items:[{t:'',h:true,l:0}],enc:{v:1,salt:e.salt,hint:e.hint||'',slots:e.slots,iv:u8b64(iv),ct:u8b64(ct)}});
+}
+/* ограничение: 5 неверных вводов — блокировка на 3 минуты (на сервере; у локальных документов — на устройстве) */
+function encGateLocal(id,act){
+  const k='eoEF:'+((ME&&ME.nick)||'')+':'+id;let o={};try{o=JSON.parse(localStorage.getItem(k)||'{}')}catch(e){}
+  const now=Date.now();if(o.until&&o.until<=now)o={};
+  if(!(o.until&&o.until>now)){if(act==='fail'){o.n=(o.n||0)+1;if(o.n>=5){o.until=now+180000;o.n=0}}else if(act==='ok')o={}}
+  try{localStorage.setItem(k,JSON.stringify(o))}catch(e){}
+  return {locked:o.until&&o.until>now?Math.ceil((o.until-now)/1000):0,left:5-(o.n||0)};
+}
+async function encGate(id,act){
+  if(isLid(id))return encGateLocal(id,act);
+  const r=await E_API('encgate',{id,act});
+  return (r&&!r.error)?r:encGateLocal(id,act);
+}
+let encPromptBusy=null;
+/* окно ввода пароля. opt: {id,title,name,hint,verify(pw)->''|текст ошибки}. Возвращает пароль или null (отмена) */
+function encPrompt(opt){
+  return new Promise(async res=>{
+    const ov=$('encpw'),inp=$('epPw'),err=$('epErr'),ok=$('epOk'),hb=$('epHintBtn'),ht=$('epHint');
+    $('epTitle').textContent=opt.title||'Документ зашифрован';$('epName').textContent=opt.name||'';$('epNick').value=ME.nick||'';
+    inp.value='';err.textContent='';ht.hidden=true;hb.textContent='Подсказка ▾';hb.hidden=!opt.hint;ht.textContent=opt.hint||'';
+    let tm=0,done=false;
+    const fin=v=>{if(done)return;done=true;clearInterval(tm);ok.disabled=false;ov.hidden=true;ok.onclick=$('epCancel').onclick=$('epClose').onclick=hb.onclick=inp.onkeydown=null;res(v)};
+    const lockUi=s=>{
+      clearInterval(tm);
+      if(s<=0){ok.disabled=false;return}
+      ok.disabled=true;let left=s;
+      const upd=()=>{err.textContent='Слишком много неверных вводов. Повторите через '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(left--<=0){clearInterval(tm);ok.disabled=false;err.textContent=''}};
+      upd();tm=setInterval(upd,1000);
+    };
+    hb.onclick=()=>{ht.hidden=!ht.hidden;hb.textContent=ht.hidden?'Подсказка ▾':'Подсказка ▴'};
+    $('epCancel').onclick=$('epClose').onclick=()=>fin(null);
+    ok.onclick=async()=>{
+      const pw=inp.value;if(!pw){err.textContent='Введите пароль';return}
+      ok.disabled=true;err.textContent='Проверка…';
+      let m='';try{m=await opt.verify(pw)}catch(e){m='Ошибка проверки'}
+      if(!m){fin(pw);return}
+      if(typeof m==='object'){err.textContent='';lockUi(m.locked);inp.value='';ok.disabled=m.locked>0;if(m.msg){if(!m.locked)err.textContent=m.msg}return}
+      ok.disabled=false;err.textContent=m;inp.value='';inp.focus();
+    };
+    inp.onkeydown=e=>{if(e.key==='Enter')ok.click();if(e.key==='Escape')fin(null)};
+    ov.hidden=false;setTimeout(()=>inp.focus(),50);
+    if(opt.id){const g=await encGate(opt.id,'get');if(g&&g.locked>0)lockUi(g.locked)}
+  });
+}
+/* проверка пароля: неверный ввод считается, 5 подряд — блокировка */
+function encVerifier(id,enc,out){
+  return async pw=>{
+    try{out.key=await encUnwrap(enc,pw);await encGate(id,'ok');return ''}
+    catch(e){
+      if(e&&e.message==='noslot')return 'Для вашей учётной записи нет доступа к расшифровке этого документа.';
+      const g=await encGate(id,'fail');
+      if(g.locked>0)return {locked:g.locked};
+      return {locked:0,msg:'Неверный пароль. Осталось попыток: '+g.left};
+    }
+  };
+}
+/* окно назначения пароля: {hint,pw} или null */
+function encSetDlg(name){
+  return new Promise(res=>{
+    const ov=$('encov');
+    $('encDocName').textContent=name?'Документ: «'+name+'»':'';$('encNick').value=ME.nick||'';
+    $('encHint').value='';$('encP1').value='';$('encP2').value='';$('encErr').textContent='';
+    let done=false;const fin=v=>{if(done)return;done=true;ov.hidden=true;$('encOk').onclick=$('encCancel').onclick=$('encClose').onclick=null;res(v)};
+    $('encCancel').onclick=$('encClose').onclick=()=>fin(null);
+    $('encOk').onclick=()=>{
+      const a=$('encP1').value,b=$('encP2').value;
+      if(a.length<6)return $('encErr').textContent='Пароль — не короче 6 символов';
+      if(a!==b)return $('encErr').textContent='Пароли не совпадают';
+      fin({hint:$('encHint').value.trim().slice(0,120),pw:a});
+    };
+    ov.hidden=false;setTimeout(()=>$('encHint').focus(),50);
+  });
+}
+/* расшифровка загруженного документа (вызывается из api('load')) */
+async function encOpen(r,inter){
+  const e=r.enc;if(!e||!e.salt||!e.ct)return r;
+  let key=ENCK[e.salt];
+  if(!key){
+    if(!inter)return {error:'locked',id:r.id};
+    const out={};
+    const pw=await encPrompt({id:r.id,title:'Документ зашифрован',name:r.title||'',hint:e.hint,verify:encVerifier(r.id,e,out)});
+    if(pw===null){try{docLockRelease(r.id)}catch(x){}return {error:'cancel',id:r.id}}
+    key=out.key;ENCK[e.salt]=key;
+  }
+  try{r.items=await encDecItems(key,e)}
+  catch(x){delete ENCK[e.salt];return {error:'locked',id:r.id}}
+  r.enc={v:1,salt:e.salt,hint:e.hint||'',slots:e.slots||{}};
+  return r;
+}
+const E_API=api;
+api=async function(a,body,q){
+  if(GUIDE_MODE||DEMO)return E_API(a,body,q);
+  if(a==='save'&&body&&body.enc&&body.id){
+    try{body=await encPack(body)}catch(e){return {error:'enckey'}}
+  }
+  const r=await E_API(a,body,q);
+  if(a==='load'&&r&&!r.error&&r.enc&&!/[?&]raw=1/.test(q||'')){
+    return await encOpen(r,/[?&](open|dec)=1/.test(q||''));
+  }
+  return r;
+};
+/* включение шифрования (флажок «Зашифровать») */
+async function encEnable(p){
+  if(!needEditor())return;
+  if(isSharedDoc(p)||p.isOwner===false)return alert('Шифрование включает владелец документа.');
+  if(docBusy(p.id))return alert('Сначала сохраните документ (он открыт с несохранёнными правками).');
+  const live=(p.id===S.id)?S:(OPEN[p.id]&&OPEN[p.id].S);
+  if(live&&live.enc)return;
+  const set=await encSetDlg(p.title);if(!set)return;
+  flash('Шифрование…');
+  let st=live;
+  if(!st){const d=await api('load',null,'&id='+encodeURIComponent(p.id));if(!d||d.error)return alert('Не удалось прочитать документ');st=docState(d)}
+  const idents=[ME.nick,ME.email];(st.share||[]).forEach(s=>{idents.push(s.nick,s.email)});
+  const keep=st.enc;
+  st.enc=await encCreate(set.pw,set.hint,idents);
+  const res=await saveDoc(st);
+  if(res!=='ok'){delete ENCK[st.enc.salt];st.enc=keep||null;return alert('Не удалось зашифровать документ: '+(res==='conflict'?'документ изменён в другом месте':'нет связи с сервером'))}
+  flash('Документ зашифрован');
+}
+/* снятие шифрования (флажок снят): нужен пароль */
+async function encDisable(p){
+  if(!needEditor())return;
+  if(docBusy(p.id))return alert('Сначала сохраните документ (он открыт с несохранёнными правками).');
+  let st=(p.id===S.id)?S:(OPEN[p.id]&&OPEN[p.id].S),enc=st&&st.enc,raw=null;
+  if(!enc){raw=await api('load',null,'&id='+encodeURIComponent(p.id)+'&raw=1');if(!raw||raw.error)return alert('Не удалось прочитать документ');enc=raw.enc}
+  if(!enc)return;
+  if(p.isOwner===false)return alert('Снять шифрование может владелец документа.');
+  const out={};
+  const pw=await encPrompt({id:p.id,title:'Снять шифрование',name:p.title,hint:enc.hint,verify:encVerifier(p.id,enc,out)});
+  if(pw===null)return;
+  if(!st){
+    let items;try{items=await encDecItems(out.key,raw.enc)}catch(e){return alert('Не удалось расшифровать документ')}
+    st=docState(Object.assign({},raw,{items}));
+  }
+  const keep=st.enc;st.enc=null;
+  const res=await saveDoc(st);
+  if(res!=='ok'){st.enc=keep;return alert('Не удалось снять шифрование')}
+  flash('Шифрование снято');
+}
+/* после выдачи доступа: ник и почта новых пользователей добавляются в файл для расшифровки (пароль тот же) */
+async function encShareFix(st){
+  if(!st||!st.enc)return;
+  const out={},pw=await encPrompt({id:st.id,title:'Пароль документа — для добавления пользователей',name:st.title,hint:st.enc.hint,verify:encVerifier(st.id,st.enc,out)});
+  if(pw===null){alert('Доступ выдан, но пользователи не смогут расшифровать документ, пока вы не введёте пароль. Откройте окно доступа и сохраните ещё раз.');return}
+  const salt=st.enc.salt,dek=ENCK[salt]||out.key,idents=[ME.nick,ME.email];
+  (st.share||[]).forEach(s=>{idents.push(s.nick,s.email)});
+  const slots={};
+  for(const idn of idents){if(!idn)continue;const sid=await encSid(idn);if(slots[sid])continue;slots[sid]=st.enc.slots[sid]||await encWrap(dek,pw,salt,idn)}
+  st.enc=Object.assign({},st.enc,{slots});
+  const res=await saveDoc(st);
+  if(res!=='ok')alert('Не удалось сохранить данные расшифровки для новых пользователей. Попробуйте ещё раз.');
+}
+/* меню по ПКМ / долгому нажатию на название документа в списке */
+function encMenuOpen(x,y,p){
+  document.querySelectorAll('.encm').forEach(m=>m.remove());
+  const m=el('div','encm'),lb=el('label'),sp=el('span','','Зашифровать'),cb=el('input');cb.type='checkbox';cb.checked=!!p.enc;
+  lb.append(sp,cb);m.append(lb);document.body.append(m);
+  m.style.left=Math.max(6,Math.min(x,innerWidth-m.offsetWidth-6))+'px';m.style.top=Math.max(6,Math.min(y,innerHeight-m.offsetHeight-6))+'px';
+  const close=()=>{m.remove();document.removeEventListener('pointerdown',away,true)};
+  const away=e=>{if(!m.contains(e.target))close()};
+  setTimeout(()=>document.addEventListener('pointerdown',away,true),0);
+  cb.onchange=async()=>{
+    const on=cb.checked;close();
+    try{if(on)await encEnable(p);else await encDisable(p)}catch(e){alert('Операция не выполнена')}
+    showDocs(dMode,dCb);
+  };
+}
+function encMenuBind(b,p){
+  if(DEMO||GUIDE_MODE)return;
+  b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();encMenuOpen(e.clientX,e.clientY,p)});
+  let lp=null,sx=0,sy=0;
+  b.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;clearTimeout(lp);lp=setTimeout(()=>{lp=null;b._lp=Date.now();try{navigator.vibrate&&navigator.vibrate(20)}catch(x){}encMenuOpen(sx,sy,p)},550)},{passive:true});
+  const c=()=>{clearTimeout(lp);lp=null};
+  b.addEventListener('touchend',c);b.addEventListener('touchcancel',c);
+  b.addEventListener('touchmove',e=>{const t=e.touches[0];if(Math.abs(t.clientX-sx)+Math.abs(t.clientY-sy)>12)c()},{passive:true});
+}
 const docBusy=id=>{const o=(id===S.id)?{dirty}:OPEN[id];return !!(o&&o.dirty)};
 async function docToLocal(p){
+  if(p.enc)return alert('Зашифрованный документ нельзя переносить в локальное хранилище. Сначала снимите шифрование.');
   if(docBusy(p.id))return alert('Сначала сохраните документ (он открыт с несохранёнными правками).');
   const d=await api('load',null,'&id='+encodeURIComponent(p.id));
   if(!d||d.error)return alert('Не удалось прочитать документ');
@@ -2335,6 +2591,7 @@ async function docToLocal(p){
 async function docToServer(p){
   if(docBusy(p.id))return alert('Сначала сохраните документ (он открыт с несохранёнными правками).');
   const d=LDB.get(p.id);if(!d)return;
+  if(d.enc)return alert('Зашифрованный документ нельзя переносить на сервер. Сначала снимите шифрование.');
   flash('Загрузка на сервер…');
   const r=await L_API('docimport',{doc:{title:d.title,catName:'',grid:d.grid||'',updated:d.updated,items:d.items},files:{}});
   if(!r||r.error||!r.id)return alert(r&&r.error==='net'?'Нет связи с сервером':'Не удалось загрузить документ на сервер');
@@ -2413,7 +2670,7 @@ async function showDocs(mode,cb){
       const o=foldGet();o[foldKey(gr.id)]=now;LS('lists_fold',JSON.stringify(o));
     };
     items.forEach(p=>{
-      const row=el('div','doc'),b=el('button','dn',(OPEN[p.id]||p.id===S.id?'● ':'')+p.title);
+      const row=el('div','doc'),b=el('button','dn',(OPEN[p.id]||p.id===S.id?'● ':'')+(p.enc?'🔒 ':'')+p.title);
       b.append(el('small','',new Date(p.updated*1000).toLocaleString('ru')));
       BGLIST=a;{const si=docSyncInfo(p),sb=el('span','dsync '+si.k,si.t);sb.dataset.id=p.id;sb.title='Состояние синхронизации документа';b.append(sb)}/*fix57*/
       if(isSharedDoc(p)){
@@ -2424,7 +2681,9 @@ async function showDocs(mode,cb){
       }else if(p.openedBy&&p.openedBy.nick){
         b.append(el('span','dlock','Открыт · '+p.openedBy.nick));
       }
+      if(dMode==='open')encMenuBind(b,p);/*fix77*/
       b.onclick=async()=>{
+        if(b._lp&&Date.now()-b._lp<900)return;
         $('docs').hidden=true;
         if(dMode==='link'){dCb&&dCb(p.id);return}
         openById(p.id);
@@ -2615,6 +2874,7 @@ $('shOk').onclick=async()=>{
   S.share=Array.isArray(r.share)?r.share:shareDraft;
   if(OPEN[S.id])OPEN[S.id].S.share=S.share;
   $('shareov').hidden=true;layoutPanes();flash('Доступ сохранён');
+  if(S.enc)await encShareFix(S);/*fix77*/
 };
 $('shCancel').onclick=$('shClose').onclick=()=>$('shareov').hidden=true;
 $('shareov').onclick=e=>{if(e.target===$('shareov'))$('shareov').hidden=true};
@@ -4479,7 +4739,7 @@ function bootOffline(){
   let ids=[];try{ids=JSON.parse(LS('lists_open')||'[]')}catch(e){}
   loadPanesState();
   const exist=new Set(list.map(p=>p.id));
-  const add=id=>{if(!id||OPEN[id]||!exist.has(id))return;const d=offGetDoc(id);if(!d)return;OPEN[id]={S:hiddenState(d),H:[],R:[],dirty:false,cur:0};ORDER.push(id)};
+  const add=id=>{if(!id||OPEN[id]||!exist.has(id))return;const d=offGetDoc(id);if(!d||d.enc)return;/*fix77: зашифрованные документы из офлайн-копии без пароля не открываем*/OPEN[id]={S:hiddenState(d),H:[],R:[],dirty:false,cur:0};ORDER.push(id)};
   ids.forEach(add);
   let actId='';try{actId=LS('lists_act')||''}catch(e){}
   if(!OPEN[actId]){add(list[0].id);actId=OPEN[list[0].id]?list[0].id:(ORDER[0]||'')}
