@@ -1995,8 +1995,16 @@ function paneMove(id,dir){
   const t=PANES[i];PANES[i]=PANES[j];PANES[j]=t;
   layoutPanes();render();
 }
+/* fix76: «свёрнуто в одну строку» — параметр документа (pc) */
+function pcRestore(st){if(canEditDoc(st))return;try{const v=LS('lists_dpc_'+st.id);if(v==='1'||v==='0')st.pc=+v}catch(e){}}
 function togglePaneCollapse(id){
   if(PCOLLAPSE[id])delete PCOLLAPSE[id];else PCOLLAPSE[id]=1;
+  const o=OPEN[id];
+  if(o&&o.S&&!GUIDE_MODE&&!DEMO){
+    const st=o.S;st.pc=PCOLLAPSE[id]?1:0;
+    if(!canEditDoc(st)){try{LS('lists_dpc_'+id,String(st.pc))}catch(e){}}
+    else{focusPane(id);const wd=dirty;setDirty(true);foldAuto(wd)}
+  }
   layoutPanes();render();
 }
 function show(){
@@ -2009,14 +2017,14 @@ function activate(id){
   stash();
   const o=OPEN[id];if(!o)return;
   S=o.S;H=o.H;R=o.R;cur=o.cur;dirty=o.dirty;
-  if(!PANES.includes(id)){PANES=[id];PCOLLAPSE={};splitClampDone=false}
+  if(!PANES.includes(id)){PANES=[id];PCOLLAPSE={};splitClampDone=false;if(S.pc)PCOLLAPSE[id]=1}
   show();
 }
 const docState=d=>({
   id:d.id,title:d.title||'',cat:d.cat||'',rev:d.rev||0,updated:d.updated||0,
   canEdit:d.canEdit!==false,isOwner:!!d.isOwner,ownerNick:d.ownerNick||'',
   openedBy:d.openedBy||null,access:d.access||(d.isOwner?'owner':'view'),
-  share:Array.isArray(d.share)?d.share:[],grid:d.grid||'',
+  share:Array.isArray(d.share)?d.share:[],grid:d.grid||'',pc:d.pc?1:0,
   items:(d.items&&d.items.length?d.items:[{}]).map(o=>mk(o.h?o:Object.assign({},o,{t:esc(o.t||'')})))
 });
 function applyPaneAcl(p,st){
@@ -2097,12 +2105,13 @@ function loadPage(d){
   if(LOCKS_READY)HELD.add(d.id);/*fix57: документ открыт в редакторе — замок уже занят запросом load/create*/
   stash();
   const keepSplit=PANES.length>1;
-  S=docState(d);foldRestore(S);/*fix74*/
+  S=docState(d);foldRestore(S);pcRestore(S);/*fix76*/
   cur=0;H=[];R=[];dirty=false;ORDER.push(d.id);OPEN[d.id]={S,H,R,dirty,cur};
   if(keepSplit){
     if(!PANES.includes(d.id))PANES.push(d.id);
     splitClampDone=false;applyMobileSplitClamp();
   }else{PANES=[d.id];PCOLLAPSE={};splitClampDone=false}
+  if(S.pc)PCOLLAPSE[d.id]=1;
   show();
 }
 async function openById(id){
@@ -3578,7 +3587,7 @@ async function edokBuild(){
     catch(e){miss++}
   }
   /* права доступа (кому открыт документ) в файл не попадают */
-  const doc={title:title,catName:cat?cat.name:'',grid:S.grid||'',updated:S.updated||0,items:JSON.parse(JSON.stringify(expList()))};
+  const doc={title:title,catName:cat?cat.name:'',grid:S.grid||'',pc:S.pc?1:0,updated:S.updated||0,items:JSON.parse(JSON.stringify(expList()))};
   const body=JSON.stringify({format:'edOk',version:1,app:'Editor-Ok',nick:ME.nick,saved:new Date().toISOString(),doc:doc,files:files});
   return {blob:new Blob([body],{type:'application/octet-stream'}),miss};
 }
