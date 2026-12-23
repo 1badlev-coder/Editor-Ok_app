@@ -400,6 +400,11 @@ body.nocx .cxbtn{display:none}
 .gdo{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;margin-top:8px;font-size:15px;cursor:pointer}
 .gdo input{width:18px;height:18px;margin:0}
 .gdo:hover{background:#f1f5f9}
+#pcov,#trashov{z-index:40}
+.trrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #e2e8f0}
+.trrow .trinfo{flex:1;min-width:160px;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.trrow .trmeta{font-size:12px;color:#64748b}
+.item.cfrow .ed{border-color:#f59e0b;background:#fffbeb}.item.cfrow .num::after{content:'\26A0';color:#d97706;margin-left:3px}
 #encov,#encpw{z-index:40}
 .encf{display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:14px;color:#475569}
 .encf input{font:inherit;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px}
@@ -619,6 +624,21 @@ Ctrl+S — сохранить
   <div class="ferr" id="dvErr"></div>
   <div style="margin-top:10px"><button id="dvAll" type="button" class="danger">Выйти на всех устройствах</button></div>
 </div></div>
+<div class="ov" id="pcov" hidden><div class="sheet">
+  <div class="sh"><b>Работа без интернета на компьютере</b></div>
+  <p style="margin:8px 0;font-size:14px;line-height:1.45">Сохранить редактор и документы в папке на компьютере? Откроется окно Проводника — выберите папку. В ней будут храниться документы (файлы .edOk), копии для работы без интернета и «Корзина». Когда появится интернет, редактор сам обновит офлайн-версию и синхронизирует документы.</p>
+  <div class="ferr" id="pcErr"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button id="pcOk" class="primary">Выбрать папку…</button><button id="pcInst" hidden>Установить как приложение</button><button id="pcLater">Не сейчас</button><button id="pcNo">Больше не спрашивать</button></div>
+</div></div>
+<div class="ov" id="trashov" hidden><div class="sheet">
+  <div class="sh"><b>Корзина</b><button id="trClose" data-ic="x"></button></div>
+  <p class="hint" style="font-size:13px;color:#64748b;margin:6px 0">Пока документ в корзине, все связанные с ним файлы (изображения, вложения) сохраняются. При удалении из корзины они удаляются.</p>
+  <div id="trList"></div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">
+    <label style="font-size:14px">Автоочистка через <input id="trDays" type="number" min="0" max="365" style="width:70px"> дн. (0 — не очищать)</label>
+    <button id="trSave">Сохранить</button><button id="trEmpty" class="dx">Очистить корзину</button>
+  </div>
+</div></div>
 <div class="ov" id="encov" hidden><div class="sheet">
   <div class="sh"><b>Шифрование документа</b><button id="encClose" data-ic="x"></button></div>
   <div id="encDocName" class="hint"></div>
@@ -675,7 +695,7 @@ Ctrl+S — сохранить
   <div style="display:flex;gap:8px;margin-top:12px"><button id="pNext" type="button" class="primary">Далее</button><button id="pCancel" type="button">Отмена</button></div>
 </div></div>
 <div class="ov" id="docs" hidden><div class="sheet">
-  <div class="sh"><b id="dh">Сохранённые документы</b><span style="display:flex;gap:6px;align-items:center"><button type="button" id="bNewDoc" data-ic="plus">Новая страница</button><button type="button" id="bCat" data-ic="plus">Добавить папку</button><button id="bClose" data-ic="x"></button></span></div>
+  <div class="sh"><b id="dh">Сохранённые документы</b><span style="display:flex;gap:6px;align-items:center"><button type="button" id="bNewDoc" data-ic="plus">Новая страница</button><button type="button" id="bTrash">🗑 Корзина</button><button type="button" id="bCat" data-ic="plus">Добавить папку</button><button id="bClose" data-ic="x"></button></span></div>
   <div id="dl"></div>
 </div></div>
 <div class="ov" id="shareov" hidden><div class="sheet">
@@ -757,6 +777,7 @@ Ctrl+S — сохранить
 
 <script>
 const VIEW=__VIEW_JSON__;
+const SHELL_VER='__SHELL_VER__';/*fix78*/
 const GUIDE_MODE=__GUIDE_MODE__,GUIDE_DOC=__GUIDE_JSON__;/*fix60*/
 const DEMO=!!(GUIDE_MODE&&GUIDE_DOC&&GUIDE_DOC.demo);/*fix68: демо-редактор без регистрации*/
 const LANG=__LANG_JSON__;
@@ -1200,6 +1221,7 @@ function numMark(num,it,docId,can){
     if(Date.now()-last<900)return;last=Date.now();
     if(!can)return flash('Документ только для чтения');
     focusPane(docId);
+    if(it.cf){delete it.cf;setDirty(true);render();return flash('Пометка конфликта снята')}/*fix78*/
     /* fix75: отметка родителя распространяется на всех его потомков */
     const v=!it.x,a=S.items,k=a.indexOf(it);let n=1;
     const setx=o=>{if(v)o.x=true;else delete o.x};
@@ -1644,7 +1666,7 @@ function renderItemsInto(box, docId, active, focusPos){
     if(i<skipUntil)return;
     if(hide!==null&&it.l>hide)return;
     hide=null;if(it.c&&hasKidsFor(items,i))hide=it.l;
-    const row=el('div','item'+(active&&SEL.has(i)?' selrow':'')+(it.x?' xrow':''));row.dataset.i=i;row.dataset.doc=docId;
+    const row=el('div','item'+(active&&SEL.has(i)?' selrow':'')+(it.x?' xrow':'')+(it.cf?' cfrow':''));row.dataset.i=i;row.dataset.doc=docId;
     row.style.paddingLeft=it.l*step+'px';
     row.style.setProperty('--lvl',String(Math.max(0,it.l)));
     row.style.setProperty('--step',step+'px');
@@ -2089,7 +2111,7 @@ function saveDoc(st){
   const run=saveQ.then(async()=>{
     if(!canEditDoc(st))return 'readonly';
     const r=await api(GUIDE_MODE?'guide_save':'save',st);
-    if(r&&r.ok){st.rev=r.rev;if(r.updated)st.updated=r.updated;else st.updated=Math.floor(Date.now()/1000);docLockTouch(st.id);try{const sn=JSON.parse(JSON.stringify(st));delete sn.syncing;delete sn.openedBy;if(!isLid(st.id))offPutDoc(st.enc?await encPack(sn):sn)}catch(e){}return 'ok'}
+    if(r&&r.ok){st.rev=r.rev;if(r.updated)st.updated=r.updated;else st.updated=Math.floor(Date.now()/1000);docLockTouch(st.id);try{const sn=JSON.parse(JSON.stringify(st));delete sn.syncing;delete sn.openedBy;if(!isLid(st.id)){const pk=st.enc?await encPack(sn):sn;offPutDoc(pk);dualStoreRaw(pk)}}catch(e){}return 'ok'}
     if(r&&r.error==='conflict')return 'conflict';
     if(r&&r.error==='opened'){st.openedBy=r.openedBy||st.openedBy;st.canEdit=false;return 'opened'}
     if(r&&r.error==='forbidden'){st.canEdit=false;return 'readonly'}
@@ -2209,6 +2231,10 @@ function docUi(){
 }
 async function handleSaveBlock(st,res){
   if(res!=='conflict'&&res!=='opened')return false;
+  if(res==='conflict'){/*fix78: слияние без потерь*/
+    const mr=await autoMerge(st);
+    if(mr){if(st.id===S.id){dirty=false;setDirty(false)}else if(OPEN[st.id])OPEN[st.id].dirty=false;fillTabs();layoutPanes();mergeNote(mr);return true}
+  }
   const nick=st.openedBy&&st.openedBy.nick?st.openedBy.nick:'другой пользователь';
   const msg=res==='opened'
     ?('Документ сейчас открыт у «'+nick+'». Сохранить под новым именем или продолжить без сохранения?')
@@ -2296,14 +2322,15 @@ async function lfDir(ask){
     return await h.getDirectoryHandle('Editor-OK',{create:true});
   }catch(e){return null}
 }
-async function lfWrite(n,body){
-  if(window.EditorBridge){if(EditorBridge.writeLocalFile)try{EditorBridge.writeLocalFile(n,body)}catch(e){}return}
-  const d=await lfDir(false);if(!d)return;
+async function lfSub(sub,create){const d=await lfDir(false);if(!d||!sub)return d;try{return await d.getDirectoryHandle(sub,{create:!!create})}catch(e){return null}}
+async function lfWrite(n,body,sub){
+  if(window.EditorBridge){if(sub)return;if(EditorBridge.writeLocalFile)try{EditorBridge.writeLocalFile(n,body)}catch(e){}return}
+  const d=await lfSub(sub,true);if(!d)return;
   try{const fh=await d.getFileHandle(n,{create:true}),w=await fh.createWritable();await w.write(body);await w.close()}catch(e){}
 }
-async function lfRemove(n){
-  if(window.EditorBridge){if(EditorBridge.deleteLocalFile)try{EditorBridge.deleteLocalFile(n)}catch(e){}return}
-  const d=await lfDir(false);if(!d)return;
+async function lfRemove(n,sub){
+  if(window.EditorBridge){if(sub)return;if(EditorBridge.deleteLocalFile)try{EditorBridge.deleteLocalFile(n)}catch(e){}return}
+  const d=await lfSub(sub,false);if(!d)return;
   try{await d.removeEntry(n)}catch(e){}
 }
 function lmirror(d){
@@ -2332,7 +2359,7 @@ api=async function(a,body,q){
       if(!LDB.put(d))return {error:'quota'};
       return {ok:true,rev:d.rev,updated:d.updated};
     }
-    if(a==='delete'){LDB.del(id);return {ok:true}}
+    if(a==='delete'){const d0=LDB.get(id);if(d0){const fn=lfnGet()[id]||lfName(d0);LTR.put(d0,fn);lfWrite(fn,lfBody(d0),'Корзина')}LDB.del(id);return {ok:true}}/*fix78: в корзину*/
     return {ok:true};
   }
   if(a==='create'&&body&&body.local){
@@ -2573,6 +2600,281 @@ function encMenuBind(b,p){
   b.addEventListener('touchend',c);b.addEventListener('touchcancel',c);
   b.addEventListener('touchmove',e=>{const t=e.touches[0];if(Math.abs(t.clientX-sx)+Math.abs(t.clientY-sy)>12)c()},{passive:true});
 }
+/* fix78: офлайн-правки без потерь (трёхстороннее слияние по строкам), хранение «на сервере и локально», корзина, папка на ПК */
+const PKN=id=>((ME&&ME.nick)||'')+':'+id;
+let _idbD=null;
+function idbD(){return _idbD||(_idbD=new Promise((res,rej)=>{const r=indexedDB.open('eoD',1);r.onupgradeneeded=()=>{['b','p','d'].forEach(s=>r.result.createObjectStore(s))};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function dget(s,k){try{const db=await idbD();return await new Promise(res=>{const q=db.transaction(s).objectStore(s).get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)})}catch(e){return undefined}}
+async function dput(s,k,v){try{const db=await idbD();return await new Promise(res=>{const t=db.transaction(s,'readwrite');t.objectStore(s).put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false)})}catch(e){return false}}
+async function ddel(s,k){try{const db=await idbD();return await new Promise(res=>{const t=db.transaction(s,'readwrite');t.objectStore(s).delete(k);t.oncomplete=()=>res(true);t.onerror=()=>res(false)})}catch(e){return false}}
+async function dkeys(s){try{const db=await idbD();return await new Promise(res=>{const q=db.transaction(s).objectStore(s).getAllKeys();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])})}catch(e){return []}}
+/* база слияния: содержимое документа на сервере в ревизии, от которой отталкиваются локальные правки */
+const BASEM={};
+function baseSet(id,rev,title,items){
+  try{
+    const k=PKN(id),e=BASEM[k]||(BASEM[k]={});e[rev]={t:title||'',i:JSON.stringify(items)};
+    const ks=Object.keys(e).map(Number).sort((a,b)=>a-b);while(ks.length>3)delete e[ks.shift()];
+    dput('b',k,e);
+  }catch(x){}
+}
+async function baseGet(id,rev){const k=PKN(id);let e=BASEM[k];if(!e){e=await dget('b',k);if(e)BASEM[k]=e}const b=e&&e[rev];return b?{title:b.t,items:JSON.parse(b.i)}:null}
+const itSig=it=>{const o=Object.assign({},it);delete o.cf;return JSON.stringify(o)};
+function lcsMap(a,b){
+  const n=a.length,m=b.length,map=new Array(n).fill(-1);
+  let s=0;while(s<n&&s<m&&a[s]===b[s]){map[s]=s;s++}
+  let ea=n,eb=m;while(ea>s&&eb>s&&a[ea-1]===b[eb-1]){ea--;eb--;map[ea]=eb}
+  const N=ea-s,M=eb-s;if(!N||!M||N*M>9e6)return map;
+  const w=M+1,dp=new Uint32Array((N+1)*w);
+  for(let i=N-1;i>=0;i--)for(let j=M-1;j>=0;j--)dp[i*w+j]=a[s+i]===b[s+j]?dp[(i+1)*w+j+1]+1:Math.max(dp[(i+1)*w+j],dp[i*w+j+1]);
+  let i=0,j=0;while(i<N&&j<M){if(a[s+i]===b[s+j]){map[s+i]=s+j;i++;j++}else if(dp[(i+1)*w+j]>=dp[i*w+j+1])i++;else j++}
+  return map;
+}
+/* слияние: base — общий предок, A — локальная версия, B — серверная. Ничего не теряется: при изменении одного и того же места на обеих сторонах остаются обе версии (⚠) */
+function merge3(base,A,B){
+  const sb=base.map(itSig),sa=A.map(itSig),sB=B.map(itSig);
+  const mA=lcsMap(sb,sa),mB=lcsMap(sb,sB),out=[];let conf=0,pi=-1,pa=-1,pb=-1;
+  const same=(x,y)=>x.length===y.length&&x.every((v,k)=>v===y[k]);
+  const flush=(i,a,b)=>{
+    const cb=sb.slice(pi+1,i),ca=sa.slice(pa+1,a),cs=sB.slice(pb+1,b),IA=A.slice(pa+1,a),IB=B.slice(pb+1,b);
+    if(same(ca,cb))IB.forEach(x=>out.push(x));
+    else if(same(cs,cb)||same(ca,cs))IA.forEach(x=>out.push(x));
+    else{conf++;IB.forEach(x=>out.push(Object.assign({},x,{cf:true})));IA.forEach(x=>out.push(Object.assign({},x,{cf:true})))}
+  };
+  for(let i=0;i<base.length;i++){
+    if(mA[i]<0||mB[i]<0||mA[i]<=pa||mB[i]<=pb)continue;
+    flush(i,mA[i],mB[i]);out.push(A[mA[i]]);pi=i;pa=mA[i];pb=mB[i];
+  }
+  flush(base.length,A.length,B.length);
+  return {items:out,conflicts:conf};
+}
+/* нет общего предка: серверная версия + все локальные строки, которых там нет */
+function mergeNoBase(A,B){
+  const have=new Set(B.map(itSig)),out=B.slice();let conf=0;
+  A.forEach(x=>{if(!have.has(itSig(x))){conf++;out.push(Object.assign({},x,{cf:true}))}});
+  return {items:out,conflicts:conf};
+}
+function mergeNote(mr){flash(mr.conflicts?('Правки объединены. В '+mr.conflicts+' местах изменены обе версии — они сохранены и помечены ⚠ (ПКМ по номеру строки снимает пометку)'):'Правки с другого устройства объединены без потерь')}
+/* слияние локального состояния st с версией на сервере и сохранение результата */
+async function autoMerge(st){
+  const id=st.id;if(!id||isLid(id))return false;
+  const base=await baseGet(id,st.rev);
+  for(let tries=0;tries<3;tries++){
+    const sv=await api('load',null,'&id='+encodeURIComponent(id)+'&nb=1');
+    if(!sv||sv.error)return false;
+    if(sv.enc&&(!st.enc||sv.enc.salt!==st.enc.salt))return false;
+    const ss=docState(sv);
+    const mg=base?merge3(base.items.map(mk),st.items,ss.items):mergeNoBase(st.items,ss.items);
+    if(!mg.items.length)mg.items.push(mk({t:'',h:true,l:0}));
+    const title=(base&&st.title!==base.title)?st.title:ss.title;
+    const copy=Object.assign({},st,{items:mg.items,rev:ss.rev,title,enc:sv.enc||st.enc||null});
+    const r=await api('save',copy);
+    if(r&&r.ok){
+      if(st===S){try{hist('merge')}catch(e){}}
+      st.items=mg.items.map(mk);st.rev=r.rev;st.title=title;st.updated=r.updated||Math.floor(Date.now()/1000);
+      if(sv.enc)st.enc=sv.enc;
+      baseSet(id,r.rev,title,st.items);
+      try{const sn=JSON.parse(JSON.stringify(st));delete sn.syncing;delete sn.openedBy;const pk=st.enc?await encPack(sn):sn;offPutDoc(pk);dualStoreRaw(pk)}catch(e){}
+      if(st===S||(OPEN[id]&&OPEN[id].S===st)){if(st===S)cur=Math.max(0,Math.min(cur,st.items.length-1));render();try{updTools()}catch(e){}}
+      return {conflicts:mg.conflicts};
+    }
+    if(!r||r.error!=='conflict')return false;
+  }
+  return false;
+}
+/* ---- офлайн-очередь: правки без сети сохраняются на устройстве и уходят на сервер при появлении интернета ---- */
+const PEND=new Set();
+async function pendPut(body){
+  const id=body.id;let d=body;if(d.enc)d=await encPack(d);
+  const doc=JSON.parse(JSON.stringify(d));delete doc.syncing;delete doc.openedBy;
+  const old=await dget('p',PKN(id));
+  await dput('p',PKN(id),{id,rev:old?old.rev:body.rev,ts:Date.now(),doc});
+  PEND.add(id);try{refreshBadges()}catch(e){}
+  flash('Нет связи: правки сохранены на устройстве и будут отправлены при появлении интернета');
+}
+function pendDrop(id){if(PEND.delete(id)){ddel('p',PKN(id));try{refreshBadges()}catch(e){}}}
+let pendBusy=false;
+async function pendFlush(){
+  if(pendBusy||!PEND.size||NETDOWN||!isOnlineNow())return;pendBusy=true;
+  try{
+    for(const id of [...PEND]){
+      const e=await dget('p',PKN(id));if(!e){PEND.delete(id);continue}
+      const lv=liveOf(id);let st;
+      if(lv&&lv.S){if(lv.dirty)continue;st=lv.S}
+      else{
+        let doc=e.doc;
+        if(doc.enc){const key=ENCK[doc.enc.salt];if(!key)continue;try{doc=Object.assign({},doc,{items:await encDecItems(key,doc.enc),enc:{v:1,salt:doc.enc.salt,hint:doc.enc.hint||'',slots:doc.enc.slots||{}}})}catch(x){continue}}
+        st=docState(doc);st.canEdit=true;st.openedBy=null;st.rev=e.rev;
+      }
+      if(!canEditDoc(st))continue;
+      let res='error';try{res=await saveDoc(st)}catch(x){}
+      if(res==='conflict'){const mr=await autoMerge(st);if(mr){pendDrop(id);mergeNote(mr);if(lv&&lv.S===st){if(id===S.id){dirty=false;setDirty(false)}else if(OPEN[id])OPEN[id].dirty=false}}}
+      else if(res==='ok'){pendDrop(id);flash('Синхронизировано: «'+(st.title||'Без названия')+'»')}
+    }
+  }finally{pendBusy=false}
+}
+async function pendBoot(){
+  try{const ks=await dkeys('p'),pre=PKN('');ks.forEach(k=>{if(String(k).indexOf(pre)===0)PEND.add(String(k).slice(pre.length))});try{refreshBadges()}catch(e){}}catch(e){}
+  pendFlush();
+}
+/* ---- «и на сервере, и локально» (на этом устройстве) ---- */
+const DUALK=()=>'eoDual:'+((ME&&ME.nick)||'');
+const dualSet=()=>{try{return JSON.parse(localStorage.getItem(DUALK())||'{}')}catch(e){return {}}};
+const isDual=id=>!!dualSet()[id];
+function dualMark(id,on){const m=dualSet();if(on)m[id]=1;else delete m[id];try{localStorage.setItem(DUALK(),JSON.stringify(m))}catch(e){}}
+function dualStoreRaw(d){
+  if(!d||!d.id||isLid(d.id)||!isDual(d.id))return;
+  dput('d',PKN(d.id),d);lmirror(d);
+}
+async function dualToggle(p,on){
+  if(on){
+    if(!window.EditorBridge){const d=await lfDir(true);if(!d)return alert('Для хранения на устройстве выберите папку на компьютере (Edge или Chrome).')}
+    dualMark(p.id,true);flash('Загрузка локальной копии…');
+    const r=await api('load',null,'&id='+encodeURIComponent(p.id)+'&nb=1');
+    flash(r&&r.error&&r.error!=='locked'?'Не удалось загрузить копию':'Документ хранится на сервере и на этом устройстве');
+  }else{dualMark(p.id,false);await ddel('d',PKN(p.id));lunmirror(p.id);flash('Локальная копия удалена')}
+}
+async function dualRefresh(){
+  if(NETDOWN||!isOnlineNow())return;
+  const m=dualSet();
+  for(const id of Object.keys(m)){
+    const p=BGLIST.find(x=>x.id===id);if(!p)continue;
+    const c=await dget('d',PKN(id));
+    if(!c||(c.rev||0)!==(p.rev||0)){const lv=liveOf(id);if(lv&&lv.dirty)continue;await api('load',null,'&id='+encodeURIComponent(id)+'&nb=1')}
+  }
+}
+const M_API=api;
+api=async function(a,body,q){
+  if(GUIDE_MODE||DEMO)return M_API(a,body,q);
+  const id=(body&&body.id)||lqid(q);
+  if(!id||isLid(id))return M_API(a,body,q);
+  if(a==='load'){
+    let r=await M_API(a,body,q);
+    if(r&&r.error==='net'){
+      const c=offGetDoc(id)||await dget('d',PKN(id));
+      if(c){
+        r=Object.assign({},c,{offline:true,canEdit:c.canEdit!==false,openedBy:null});
+        if(r.enc)r=await encOpen(r,/[?&](open|dec)=1/.test(q||''));
+        return r;
+      }
+    }else if(r&&!r.error&&Array.isArray(r.items)){try{baseSet(id,r.rev,r.title,docState(r).items)}catch(e){}}
+    return r;
+  }
+  if(a==='save'&&body&&Array.isArray(body.items)){
+    const snap=JSON.stringify(body.items),ttl=body.title;
+    const r=await M_API(a,body,q);
+    if(r&&r.ok){baseSet(id,r.rev,ttl,JSON.parse(snap));pendDrop(id)}
+    else if(r&&r.error==='net'){await pendPut(body);return {ok:true,rev:body.rev,updated:Math.floor(Date.now()/1000),pending:true}}
+    return r;
+  }
+  return M_API(a,body,q);
+};
+/* ---- корзина ---- */
+function lfBody(d){return JSON.stringify({format:'edOk',version:1,app:'Editor-Ok',nick:(ME&&ME.nick)||'',saved:new Date().toISOString(),doc:{title:d.title,catName:'',grid:d.grid||'',updated:d.updated,items:d.items,enc:d.enc||undefined},files:{}})}
+const trDays=()=>{const v=parseInt(LS('eo_trdays'),10);return isNaN(v)?30:Math.max(0,Math.min(365,v))};
+const LTR={
+  idx(){try{return JSON.parse(localStorage.getItem(LPF()+'tidx')||'[]')}catch(e){return []}},
+  setIdx(a){try{localStorage.setItem(LPF()+'tidx',JSON.stringify(a))}catch(e){}},
+  get(id){try{return JSON.parse(localStorage.getItem(LPF()+'t:'+id)||'null')}catch(e){return null}},
+  list(){return this.idx().map(id=>{const e=this.get(id);return e?{id,title:e.doc.title,ts:e.ts,local:true}:null}).filter(Boolean)},
+  put(doc,fn){
+    try{localStorage.setItem(LPF()+'t:'+doc.id,JSON.stringify({doc,ts:Date.now(),fn}));const a=this.idx();if(a.indexOf(doc.id)<0){a.push(doc.id);this.setIdx(a)}}catch(e){return false}
+    return true;
+  },
+  purge(id){const e=this.get(id);try{localStorage.removeItem(LPF()+'t:'+id)}catch(x){}this.setIdx(this.idx().filter(x=>x!==id));if(e&&e.fn)lfRemove(e.fn,'Корзина')},
+  restore(id){
+    const e=this.get(id);if(!e)return false;
+    if(!LDB.put(e.doc))return false;
+    try{localStorage.removeItem(LPF()+'t:'+id)}catch(x){}this.setIdx(this.idx().filter(x=>x!==id));if(e.fn)lfRemove(e.fn,'Корзина');return true;
+  },
+  sweep(){const days=trDays();if(!days)return;const lim=Date.now()-days*86400000;this.idx().forEach(id=>{const e=this.get(id);if(!e||e.ts<lim)this.purge(id)})}
+};
+/* документ «на сервере и локально» при удалении: копия файла уходит в папку Корзина */
+async function dualToTrash(p){
+  if(!isDual(p.id))return;
+  const c=await dget('d',PKN(p.id));const fn=lfnGet()[p.id]||(c?lfName(c):'');
+  if(c&&fn)await lfWrite(fn,lfBody(c),'Корзина');
+  dualMark(p.id,false);await ddel('d',PKN(p.id));lunmirror(p.id);
+}
+async function trashOpen(){
+  const ov=$('trashov'),box=$('trList');ov.hidden=false;box.textContent='Загрузка…';
+  let sv={items:[],days:trDays()};
+  const r=await E_API('trash_list',{});if(r&&!r.error){sv=r;LS('eo_trdays',String(r.days))}
+  $('trDays').value=sv.days;
+  const rows=[].concat(sv.items.map(x=>Object.assign({},x,{srv:true})),LTR.list().map(x=>({id:x.id,title:x.title,trashed:Math.floor(x.ts/1000),local:true,left:trDays()?Math.max(0,Math.ceil((x.ts+trDays()*86400000-Date.now())/86400000)):-1})));
+  rows.sort((a,b)=>(b.trashed||0)-(a.trashed||0));
+  box.textContent='';
+  if(!rows.length){box.textContent='Корзина пуста';return}
+  rows.forEach(x=>{
+    const row=el('div','trrow');
+    const info=el('div','trinfo');info.append(el('b','',(x.enc?'🔒 ':'')+(x.title||'Без названия')));
+    info.append(el('span','trmeta',(x.local?'на устройстве · ':'')+'удалён '+new Date((x.trashed||0)*1000).toLocaleString('ru')+(x.left>=0?' · автоудаление через '+x.left+' дн.':' · без автоудаления')));
+    const rs=el('button','','Восстановить'),dl=el('button','dx','Удалить навсегда');
+    rs.onclick=async()=>{
+      if(x.local){if(!LTR.restore(x.id))alert('Не удалось восстановить')}
+      else{const q=await E_API('trash_restore',{id:x.id});if(!q||q.error)return alert('Не удалось восстановить')}
+      flash('Документ восстановлен');trashOpen();try{showDocs(dMode,dCb)}catch(e){}
+    };
+    dl.onclick=async()=>{
+      if(!confirm('Удалить «'+(x.title||'Без названия')+'» навсегда вместе со всеми связанными файлами?'))return;
+      if(x.local)LTR.purge(x.id);else await E_API('trash_purge',{id:x.id});
+      trashOpen();
+    };
+    row.append(info,rs,dl);box.append(row);
+  });
+}
+$('bTrash').onclick=trashOpen;
+$('trClose').onclick=()=>{$('trashov').hidden=true};
+$('trSave').onclick=async()=>{
+  const v=Math.max(0,Math.min(365,parseInt($('trDays').value,10)||0));
+  const r=await E_API('trash_set',{days:v});if(r&&r.ok){LS('eo_trdays',String(v));$('trDays').value=v;flash(v?'Автоочистка: через '+v+' дн.':'Автоочистка отключена');LTR.sweep();trashOpen()}else alert('Не удалось сохранить')
+};
+$('trEmpty').onclick=async()=>{
+  if(!confirm('Удалить ВСЕ документы из корзины навсегда вместе со связанными файлами?'))return;
+  await E_API('trash_purge',{all:true});LTR.idx().forEach(id=>LTR.purge(id));trashOpen();
+};
+/* ---- папка на компьютере (Edge / Chrome на Windows) и обновление офлайн-версии редактора ---- */
+let PWA_EV=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();PWA_EV=e;const b=$('pcInst');if(b)b.hidden=false});
+function pcFolderAsk(){
+  if(window.EditorBridge||GUIDE_MODE||DEMO||!window.showDirectoryPicker||!window.indexedDB)return;
+  if(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent))return;
+  const f=LS('eo_pcdir');if(f==='1'||f==='no')return;
+  idbGetL('dir').then(h=>{if(h){LS('eo_pcdir','1');return}$('pcErr').textContent='';$('pcInst').hidden=!PWA_EV;$('pcov').hidden=false}).catch(()=>{});
+}
+async function pcFolderInit(d){
+  try{
+    await d.getDirectoryHandle('Корзина',{create:true});
+    const w=async(n,t)=>{const fh=await d.getFileHandle(n,{create:true}),ws=await fh.createWritable();await ws.write(t);await ws.close()};
+    await w('Прочти меня.txt','Editor-Ok: папка для работы без интернета.\r\n\r\n• Документы, отмеченные «и локально» или «только локально», лежат здесь файлами .edOk.\r\n• В папке «Корзина» — удалённые документы до окончательной очистки.\r\n• Editor-OK.url — ярлык для запуска редактора. Для работы без интернета установите приложение (значок установки в адресной строке Edge/Chrome).\r\n');
+    await w('Editor-OK.url','[InternetShortcut]\r\nURL='+location.origin+'/index.php\r\n');
+    await w('editor.json',JSON.stringify({site:location.origin,saved:new Date().toISOString(),version:SHELL_VER},null,1));
+  }catch(e){}
+}
+$('pcOk').onclick=async()=>{
+  let d=null;try{d=await lfDir(true)}catch(e){}
+  if(!d){$('pcErr').textContent='Папка не выбрана или нет разрешения на запись';return}
+  LS('eo_pcdir','1');$('pcov').hidden=true;await pcFolderInit(d);flash('Папка выбрана: документы и корзина хранятся в «'+d.name+'»');
+};
+$('pcLater').onclick=()=>{$('pcov').hidden=true};
+$('pcNo').onclick=()=>{LS('eo_pcdir','no');$('pcov').hidden=true};
+$('pcInst').onclick=async()=>{if(PWA_EV){PWA_EV.prompt();try{await PWA_EV.userChoice}catch(e){}PWA_EV=null;$('pcInst').hidden=true}};
+async function editorUpdateCheck(){
+  try{
+    if(GUIDE_MODE||DEMO||!isOnlineNow()||NETDOWN)return;
+    const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)await reg.update();
+    const r=await E_API('shell_ver',{});if(!r||!r.v)return;
+    if(SHELL_VER.indexOf('__')===0||r.v===SHELL_VER)return;
+    try{await fetch('index.php',{cache:'reload',credentials:'same-origin'})}catch(e){}
+    if(!dirty&&!PEND.size&&!Object.keys(OPEN).some(k=>OPEN[k]&&OPEN[k].dirty)){flash('Редактор обновлён до актуальной версии — перезапуск…');setTimeout(()=>location.reload(),1200)}
+    else flash('Вышла новая версия редактора. Сохраните работу и обновите страницу.');
+  }catch(e){}
+}
+setTimeout(pcFolderAsk,5000);
+setTimeout(pendBoot,2500);
+setTimeout(()=>{LTR.sweep();editorUpdateCheck()},6000);
+setInterval(()=>{pendFlush();if(!document.hidden)dualRefresh()},20000);
+setInterval(editorUpdateCheck,600000);
+addEventListener('online',()=>{setTimeout(()=>{pendFlush();dualRefresh();editorUpdateCheck()},2500)});
 const docBusy=id=>{const o=(id===S.id)?{dirty}:OPEN[id];return !!(o&&o.dirty)};
 async function docToLocal(p){
   if(p.enc)return alert('Зашифрованный документ нельзя переносить в локальное хранилище. Сначала снимите шифрование.');
@@ -2701,12 +3003,15 @@ async function showDocs(mode,cb){
         };
         const x=el('button','dx','🗑');x.title='Удалить документ';
         x.onclick=async()=>{
-          if(!confirm('Удалить документ «'+p.title+'»?'))return;
+          if(!confirm('Переместить документ «'+p.title+'» в корзину? Связанные файлы сохранятся до очистки корзины.'))return;
+          try{await dualToTrash(p)}catch(e){}
           await api('delete',{id:p.id});
           if(OPEN[p.id]||S.id===p.id)dropTab(p.id);
           showDocs(dMode,dCb);
         };
-        const dcol=el('div','dcol');dcol.append(x,lcl);if(p.local)row.append(dcol);else row.append(mv,dcol);
+        const dl=el('label','lc');dl.title='Хранить и на сервере, и на этом устройстве (копия .edOk в папке Editor-OK, работа без интернета)';const dcb=el('input');dcb.type='checkbox';dcb.checked=isDual(p.id);dl.append(dcb,document.createTextNode('и локально'));
+        dcb.onchange=async()=>{await dualToggle(p,dcb.checked);showDocs(dMode,dCb)};
+        const dcol=el('div','dcol');dcol.append(x,lcl);if(!p.local)dcol.append(dl);if(p.local)row.append(dcol);else row.append(mv,dcol);
       }
       wrap.append(row);
     });
@@ -4609,7 +4914,7 @@ function offPutDoc(d){
 const offGetDoc=id=>offRd('d_'+id);
 function offDropDoc(id){try{localStorage.removeItem(OFFP+'d_'+id)}catch(e){}delete OFFMETA[id];offWr('meta',OFFMETA)}
 function offHook(a,q,j,body){
-  if(a==='load'&&j&&j.id&&Array.isArray(j.items))offPutDoc(j);
+  if(a==='load'&&j&&j.id&&Array.isArray(j.items)){offPutDoc(j);try{dualStoreRaw(j)}catch(e){}}
   else if(a==='list'&&Array.isArray(j))offWr('list',j);
   else if(a==='cats'&&Array.isArray(j))offWr('cats',j);
   else if(a==='delete'&&body&&body.id)offDropDoc(body.id);
@@ -4622,6 +4927,7 @@ function docSyncInfo(p){
   if(p.local||isLid(p.id))return {k:'ok',t:'только на устройстве'};/*fix71*/
   const o=(p.id===S.id)?{dirty}:OPEN[p.id];
   if(o&&o.dirty)return {k:'dirty',t:'не сохранено'};
+  if(PEND.has(p.id))return {k:'dirty',t:'ждёт синхронизации'};/*fix78*/
   if(SYNCING.has(p.id))return {k:'sync',t:'синхронизация '+Math.round(SYNCP[p.id]||0)+'%'};/*fix69*/
   const m=OFFMETA[p.id];
   if(!m)return {k:'none',t:NETDOWN?'нет офлайн-копии':'не загружен'};
